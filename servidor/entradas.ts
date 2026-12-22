@@ -1,0 +1,88 @@
+import type { Accion, Respuesta } from '../juego';
+import type { Intento } from './juego';
+
+/*
+ * Todo lo que llega por la red es `unknown`. Estas funciones lo convierten en un tipo del
+ * dominio o devuelven null. No se confía en nada: ni en que sea un objeto ni en los tipos.
+ */
+
+const esObjeto = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+const esTexto = (x: unknown, max = 100): x is string => typeof x === 'string' && x.length > 0 && x.length <= max;
+
+const esEntero = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x);
+
+/** Identificador de acción que elige el cliente para evitar dobles pulsaciones. */
+export function validarIdAccion(x: unknown): string | null {
+  return typeof x === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/.test(x) ? x : null;
+}
+
+export function validarRespuesta(x: unknown): Respuesta | null {
+  if (!esObjeto(x)) return null;
+  switch (x.tipo) {
+    case 'hueco':
+      return esEntero(x.indice) && x.indice >= 0 && x.indice <= 1000 ? { tipo: 'hueco', indice: x.indice } : null;
+    case 'decada':
+      return esEntero(x.decada) && x.decada % 10 === 0 && x.decada >= 1900 && x.decada <= 2100
+        ? { tipo: 'decada', decada: x.decada }
+        : null;
+    case 'dj':
+      return typeof x.acierto === 'boolean' ? { tipo: 'dj', acierto: x.acierto } : null;
+    default:
+      return null;
+  }
+}
+
+/** Intención de un móvil: solo estas cuatro cosas existen para un jugador. */
+export function validarIntento(x: unknown): Intento | null {
+  if (!esObjeto(x)) return null;
+  switch (x.tipo) {
+    case 'girar':
+      return { tipo: 'girar' };
+    case 'robar':
+      return { tipo: 'robar' };
+    case 'responder':
+    case 'responderRobo': {
+      const respuesta = validarRespuesta(x.respuesta);
+      return respuesta ? { tipo: x.tipo, respuesta } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Acción completa del motor, solo para Control. */
+export function validarAccion(x: unknown): Accion | null {
+  if (!esObjeto(x)) return null;
+  switch (x.tipo) {
+    case 'empezar':
+    case 'girar':
+    case 'cambiarCancion':
+    case 'empezarPrueba':
+    case 'tiempoAgotado':
+    case 'nadieRoba':
+    case 'siguiente':
+    case 'pausar':
+    case 'reanudar':
+      return { tipo: x.tipo };
+    case 'responder':
+    case 'responderRobo': {
+      const respuesta = validarRespuesta(x.respuesta);
+      return respuesta ? { tipo: x.tipo, respuesta } : null;
+    }
+    case 'robar':
+      return esTexto(x.equipoId) ? { tipo: 'robar', equipoId: x.equipoId } : null;
+    case 'ajustarPuntos':
+      return esTexto(x.equipoId) && esEntero(x.delta) && Math.abs(x.delta) <= 1000
+        ? { tipo: 'ajustarPuntos', equipoId: x.equipoId, delta: x.delta }
+        : null;
+    case 'resolverEmpate':
+      return x.decision === 'compartida' || x.decision === 'desempate'
+        ? { tipo: 'resolverEmpate', decision: x.decision }
+        : null;
+    default:
+      return null;
+  }
+}
+
+export { esObjeto, esTexto };
