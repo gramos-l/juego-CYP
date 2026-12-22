@@ -1,12 +1,16 @@
+import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import QRCode from 'qrcode';
 import type { WebSocket } from 'ws';
 import { azarConSemilla } from '../juego';
 import type { Aplicacion } from './aplicacion';
 import { validarAccion, validarConfigParcial, validarIdAccion, validarIdNumerico, validarIntento, esObjeto, esTexto } from './entradas';
 import type { Juego } from './juego';
 import { MAX_JUGADORES_POR_EQUIPO } from './sala';
+import { Red } from './red';
 import { Limitador, codigoCoincide, direccionesLocales, hostValido, hostsPermitidos, origenValido } from './seguridad';
 
 /*
@@ -28,6 +32,10 @@ export interface OpcionesServidores {
   /** Dirección donde escucha el puerto de jugadores. Por defecto, todas las interfaces. */
   direccionJugadores?: string;
   alSalir?: () => void;
+  /** Selección de IP para el QR. Si no se da, se crea una con las IPs locales. */
+  red?: Red;
+  /** Carpetas con las páginas compiladas. Si no existen, se muestra un aviso en su lugar. */
+  estaticos?: { control: string; jugador: string };
   /** Límites por IP como [ráfaga, por segundo]. Se cambian en las pruebas. */
   limites?: { entradas?: [number, number]; mensajes?: [number, number]; fallosDeCodigo?: [number, number] };
 }
@@ -41,7 +49,7 @@ export interface Servidores {
 }
 
 /** Las mismas opciones, con `obtenerJuego` ya resuelto. */
-type OpcionesInternas = Omit<OpcionesServidores, 'obtenerJuego'> & { obtenerJuego: () => Juego };
+type OpcionesInternas = Omit<OpcionesServidores, 'obtenerJuego' | 'red'> & { obtenerJuego: () => Juego; red: Red };
 
 const CIERRE_CODIGO_ANTIGUO = 4410;
 const CIERRE_NO_AUTORIZADO = 4403;
@@ -68,10 +76,47 @@ function protegerHostYOrigen(app: FastifyInstance, permitidos: () => Set<string>
   });
 }
 
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "connect-src 'self' ws:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const PAGINA_SIN_COMPILAR =
+  '<!doctype html><meta charset="utf-8"><title>La Ruleta</title><body style="font:20px system-ui;padding:2rem">' +
+  '<h1>Falta compilar la interfaz</h1><p>Ejecuta <code>npm run build</code> y vuelve a abrir esta página.</p>';
+
+/** Sirve las páginas compiladas de una carpeta; si falta, enseña un aviso en lugar de fallar. */
+async function servirPaginas(app: FastifyInstance, carpeta: string | undefined, paginas: Record<string, string>): Promise<void> {
+  if (carpeta && existsSync(carpeta)) {
+    await app.register(fastifyStatic, { root: carpeta, index: false, wildcard: true, cacheControl: true, maxAge: '1h' });
+    for (const [ruta, archivo] of Object.entries(paginas)) {
+      app.get(ruta, async (_req, reply) => reply.header('cache-control', 'no-store').sendFile(archivo));
+    }
+    return;
+  }
+  for (const ruta of Object.keys(paginas)) {
+    app.get(ruta, async (_req, reply) => reply.type('text/html; charset=utf-8').send(PAGINA_SIN_COMPILAR));
+  }
+}
+
 async function crearBase(permitidos: () => Set<string>): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, bodyLimit: 8 * 1024, trustProxy: false });
   await app.register(websocket, { options: { maxPayload: 4 * 1024 } });
   protegerHostYOrigen(app, permitidos);
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('content-security-policy', CSP);
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'no-referrer');
+    reply.header('x-frame-options', 'DENY');
+  });
   app.setErrorHandler((error, _req, reply) => {
     const estado = (error as { statusCode?: number }).statusCode ?? 500;
     // Nunca se devuelve el texto interno del error: puede llevar datos de la partida.
@@ -92,6 +137,8 @@ async function crearAppJugadores(
   app = await crearBase(permitidos);
 
   // Un fallo de código cuesta mucho más que una petición normal: se frena adivinar.
+  await servirPaginas(app, opciones.estaticos?.jugador, { '/': 'index.html' });
+
   const limites = opciones.limites ?? {};
   const fallosDeCodigo = new Limitador(...(limites.fallosDeCodigo ?? [10, 10 / 60]));
   const entradas = new Limitador(...(limites.entradas ?? [20, 2]));
@@ -193,6 +240,20 @@ async function crearAppControl(
   let app: FastifyInstance;
   app = await crearBase(() => hostsPermitidos(puertoDe(app), []));
   const juego = () => opciones.obtenerJuego();
+  await servirPaginas(app, opciones.estaticos?.control, { '/': 'control.html', '/pantalla': 'pantalla.html' });
+
+  app.get('/api/control/red', async () => ({ ok: true, ...opciones.red.estado() }));
+  app.post('/api/control/red/elegir', async (req, reply) => {
+    if (!esObjeto(req.body)) return reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
+    return responder(reply, opciones.red.elegir(req.body.ip));
+  });
+  /** El QR lleva IP del Mac, puerto de jugadores y código de sala (nunca localhost). */
+  app.get('/api/control/qr.svg', async (_req, reply) => {
+    const url = opciones.red.urlDeEntrada(juego().sesion.codigo);
+    if (!url) return reply.code(404).send({ ok: false, error: 'No hay red.' });
+    const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    return reply.header('content-type', 'image/svg+xml').header('cache-control', 'no-store').send(svg);
+  });
 
   app.get('/ws/pantalla', { websocket: true }, (socket) => {
     pantallas.add(socket);
@@ -374,7 +435,8 @@ export async function iniciarServidores(entrada: OpcionesServidores): Promise<Se
   const aplicacion = entrada.aplicacion;
   const obtenerJuego = entrada.obtenerJuego ?? (aplicacion ? () => aplicacion.juego : undefined);
   if (!obtenerJuego) throw new Error('Hace falta `obtenerJuego` o `aplicacion`.');
-  const opciones: OpcionesInternas = { ...entrada, obtenerJuego };
+  const red = entrada.red ?? new Red(entrada.ips ?? direccionesLocales);
+  const opciones: OpcionesInternas = { ...entrada, obtenerJuego, red, ips: entrada.ips ?? (() => red.ips()) };
 
   const moviles = new Map<WebSocket, string>();
   const pantallas = new Set<WebSocket>();
@@ -404,6 +466,8 @@ export async function iniciarServidores(entrada: OpcionesServidores): Promise<Se
     opciones.direccionJugadores ?? '0.0.0.0',
     opciones.puertoJugadores ?? 4000,
   );
+
+  red.fijarPuerto(puertoJugadores);
 
   const servidores: Servidores = {
     puertoControl,
