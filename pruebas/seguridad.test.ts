@@ -69,6 +69,16 @@ describe('limitador', () => {
     }
     expect(l.permitir('192.168.1.0')).toBe(false);
   });
+  it('disponibles consulta sin gastar', () => {
+    let t = 0;
+    const l = new Limitador(3, 1, () => t);
+    expect(l.disponibles('a')).toBe(3);
+    l.permitir('a');
+    expect(l.disponibles('a')).toBe(2);
+    expect(l.disponibles('a')).toBe(2);
+    t = 10_000;
+    expect(l.disponibles('a')).toBe(3);
+  });
   it('no supera la capacidad aunque pase mucho tiempo', () => {
     let t = 0;
     const l = new Limitador(2, 10, () => t);

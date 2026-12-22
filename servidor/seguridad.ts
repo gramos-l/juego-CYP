@@ -75,6 +75,14 @@ export class Limitador {
     return permitido;
   }
 
+  /** Fichas disponibles ahora, sin gastar ninguna. */
+  disponibles(clave: string): number {
+    const cubo = this.cubos.get(clave);
+    if (!cubo) return this.capacidad;
+    const transcurrido = (this.ahora() - cubo.ultima) / 1000;
+    return Math.min(this.capacidad, cubo.fichas + transcurrido * this.porSegundo);
+  }
+
   /** Borra los cubos ya llenos para que el mapa no crezca sin límite. */
   private limpiar(ahora: number): void {
     for (const [clave, cubo] of this.cubos) {
