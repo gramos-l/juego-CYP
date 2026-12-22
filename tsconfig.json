@@ -10,7 +10,7 @@
     "exactOptionalPropertyTypes": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": []
+    "types": ["node"]
   },
-  "include": ["juego", "pruebas"]
+  "include": ["juego", "servidor", "pruebas"]
 }

@@ -1,0 +1,87 @@
+import { mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+/** Carpeta de datos fuera del repositorio. */
+export function carpetaDatos(): string {
+  return join(homedir(), 'Library', 'Application Support', 'La Ruleta');
+}
+
+/**
+ * Migraciones con versión. Cada elemento lleva de la versión N a la N+1.
+ * Nunca se edita una ya publicada: se añade otra al final.
+ */
+const MIGRACIONES: readonly string[] = [
+  `
+  CREATE TABLE partidas (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    creada    TEXT    NOT NULL,
+    equipos   TEXT    NOT NULL,
+    canciones TEXT    NOT NULL,
+    config    TEXT    NOT NULL
+  );
+  CREATE TABLE acciones (
+    partida_id INTEGER NOT NULL REFERENCES partidas(id) ON DELETE CASCADE,
+    n          INTEGER NOT NULL,
+    id_cliente TEXT    NOT NULL,
+    tipo       TEXT    NOT NULL CHECK (tipo IN ('accion', 'deshacer')),
+    accion     TEXT    NOT NULL,
+    semilla    INTEGER NOT NULL,
+    PRIMARY KEY (partida_id, n),
+    UNIQUE (partida_id, id_cliente)
+  );
+  `,
+];
+
+export const VERSION_ESQUEMA = MIGRACIONES.length;
+
+export interface OpcionesAbrir {
+  /** Se llama antes de migrar una base ya existente, para guardar una copia. */
+  copiaPrevia?: (db: DatabaseSync, versionActual: number) => void;
+}
+
+/** Abre (o crea) la base de datos y la deja en la última versión del esquema. */
+export function abrirBd(ruta: string, opciones: OpcionesAbrir = {}): DatabaseSync {
+  if (ruta !== ':memory:') mkdirSync(dirname(ruta), { recursive: true });
+  const db = new DatabaseSync(ruta);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL;');
+
+  const actual = versionDe(db);
+  if (actual > VERSION_ESQUEMA) {
+    db.close();
+    throw new Error(`La base de datos es de una versión más nueva (${actual}) que esta aplicación (${VERSION_ESQUEMA}).`);
+  }
+  if (actual > 0 && actual < VERSION_ESQUEMA) opciones.copiaPrevia?.(db, actual);
+
+  for (let version = actual; version < VERSION_ESQUEMA; version++) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec(MIGRACIONES[version] as string);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  return db;
+}
+
+export function versionDe(db: DatabaseSync): number {
+  const fila = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  return fila.user_version;
+}
+
+/** Ejecuta `trabajo` dentro de una transacción: o se guarda todo o nada. */
+export function enTransaccion<T>(db: DatabaseSync, trabajo: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const resultado = trabajo();
+    db.exec('COMMIT');
+    return resultado;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
