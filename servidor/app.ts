@@ -214,6 +214,11 @@ async function crearAppJugadores(
         enviar(socket, { tipo: 'pong' });
         return;
       }
+      if (datos.tipo === 'boda') {
+        const r = opciones.obtenerJuego().proponerBoda(id, datos.titulo, datos.artista);
+        enviar(socket, { tipo: 'boda', ok: r.ok, ...(r.ok ? {} : { error: r.error }) });
+        return;
+      }
       if (datos.tipo !== 'intento') return;
       const idAccion = validarIdAccion(datos.id);
       const intento = validarIntento(datos.intento);

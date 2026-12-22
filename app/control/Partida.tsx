@@ -130,6 +130,12 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
                 Mantén para ver (V)
               </button>
               <button className="peque" onClick={abrirSpotify}>Abrir en Spotify</button>
+              <button className="sec peque" onClick={async () => {
+                const c = datos.cancionOculta;
+                if (!c) return;
+                const r = await enviar('/api/control/boda/apuntar', { titulo: c.titulo, artista: c.artista });
+                avisar(r.ok ? 'Apuntada para la boda.' : r.error);
+              }}>Apuntar para la boda</button>
               {(datos.fase === 'GIRANDO' || datos.fase === 'PRUEBA') && (
                 <button className="sec peque" onClick={() => void hacer({ tipo: 'cambiarCancion' })}>Cambiar canción</button>
               )}

@@ -182,6 +182,8 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
         const fin = pendientes.current.get(m.id);
         pendientes.current.delete(m.id);
         fin?.(m.ok === true ? null : String(m.error ?? 'No se pudo.'));
+      } else if (m.tipo === 'boda') {
+        mostrarAviso(m.ok === true ? '¡Canción apuntada para la boda!' : String(m.error ?? 'No se pudo apuntar.'));
       } else if (m.tipo === 'error') {
         mostrarAviso(String(m.error ?? 'Error'));
       }
@@ -300,7 +302,8 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
               {datos.ganadores.length > 1 ? 'Ganan a la vez: ' : 'Gana: '}
               <b>{datos.equipos.filter((e) => datos.ganadores.includes(e.id)).map((e) => e.nombre).join(' y ')}</b>
             </p>
-            {datos.ganadores.includes(datos.miEquipoId) && <p>¡Es vuestro equipo! Elegid vuestras canciones para la boda.</p>}
+            {datos.ganadores.includes(datos.miEquipoId) && <p>¡Es vuestro equipo! Cada uno puede elegir una canción para la boda.</p>}
+            {datos.puedeProponerBoda && <ElegirCancion actual={datos.miCancionBoda} alEnviar={(titulo, artista) => enviar({ tipo: 'boda', titulo, artista })} />}
           </section>
         )}
 
@@ -312,6 +315,25 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
         </details>
       </main>
     </div>
+  );
+}
+
+function ElegirCancion({ actual, alEnviar }: { actual: { titulo: string; artista: string } | null; alEnviar: (titulo: string, artista: string) => boolean }) {
+  const [titulo, setTitulo] = useState(actual?.titulo ?? '');
+  const [artista, setArtista] = useState(actual?.artista ?? '');
+  return (
+    <form
+      style={{ display: 'grid', gap: 8, textAlign: 'left' }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        alEnviar(titulo, artista);
+      }}
+    >
+      <label>Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={150} required /></label>
+      <label>Artista<input value={artista} onChange={(e) => setArtista(e.target.value)} maxLength={150} required /></label>
+      <button type="submit">{actual ? 'Cambiar mi canción' : 'Apuntar mi canción'}</button>
+      {actual && <p className="nota">Ahora mismo: «{actual.titulo}» de {actual.artista}.</p>}
+    </form>
   );
 }
 

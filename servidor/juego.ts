@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { equipoEnTurno, type Accion, type Partida, type Respuesta } from '../juego';
+import { Boda, type CancionBoda } from './boda';
 import * as reloj from './reloj';
 import { Sala, type Jugador } from './sala';
 import { Sesion } from './sesion';
@@ -38,7 +39,13 @@ export type MensajePantalla = VistaPublica & {
   entradaAbierta: boolean;
   jugadores: JugadorPublico[];
 };
-export type MensajeJugador = VistaJugador & { reloj: RelojPublico; jugadores: JugadorPublico[] };
+export type MensajeJugador = VistaJugador & {
+  reloj: RelojPublico;
+  jugadores: JugadorPublico[];
+  /** ¿Puede esta persona proponer una canción para la boda ahora mismo? */
+  puedeProponerBoda: boolean;
+  miCancionBoda: { titulo: string; artista: string } | null;
+};
 export type MensajeControl = VistaControl & {
   reloj: RelojPublico;
   codigo: string;
@@ -56,6 +63,7 @@ export interface Dependencias {
 export class Juego {
   readonly sesion: Sesion;
   readonly sala: Sala;
+  readonly boda: Boda;
   private readonly ahora: () => number;
   private reloj: reloj.Reloj = reloj.RELOJ_PARADO;
   private readonly oyentes = new Set<() => void>();
@@ -63,6 +71,7 @@ export class Juego {
   constructor({ sesion, db, ahora }: Dependencias) {
     this.sesion = sesion;
     this.ahora = ahora ?? Date.now;
+    this.boda = new Boda(db, sesion.partidaId);
     this.sala = new Sala(db, sesion.partidaId, sesion.partida.estado.equipos.map((e) => e.id));
     // Tras recuperar una partida, el reloj no se sabe: si hay una prueba en curso queda en pausa con su tiempo completo.
     this.reloj = this.relojInicialTrasRecuperar();
@@ -107,7 +116,30 @@ export class Juego {
   mensajeJugador(jugadorId: string): MensajeJugador | null {
     const jugador = this.sala.obtener(jugadorId);
     if (!jugador) return null;
-    return { ...vistaJugador(this.partida.estado, jugador.equipoId), reloj: this.relojPublico(), jugadores: this.jugadoresPublicos() };
+    const propia = this.boda.deJugador(jugadorId);
+    return {
+      ...vistaJugador(this.partida.estado, jugador.equipoId),
+      reloj: this.relojPublico(),
+      jugadores: this.jugadoresPublicos(),
+      puedeProponerBoda: this.puedeProponerBoda(jugador.equipoId),
+      miCancionBoda: propia ? { titulo: propia.titulo, artista: propia.artista } : null,
+    };
+  }
+
+  /** Solo las personas del equipo ganador, al final, y cuando el empate ya está resuelto. */
+  private puedeProponerBoda(equipoId: string): boolean {
+    const e = this.partida.estado;
+    return e.fase === 'FINAL' && e.empate !== 'pendiente' && e.ganadores.includes(equipoId);
+  }
+
+  /** Un móvil ganador propone su canción para la boda. El servidor decide si puede; el móvil solo aporta texto. */
+  proponerBoda(jugadorId: string, titulo: unknown, artista: unknown): { ok: true; cancion: CancionBoda } | { ok: false; error: string } {
+    const jugador = this.sala.obtener(jugadorId);
+    if (!jugador) return { ok: false, error: 'No estás en esta partida.' };
+    if (!this.puedeProponerBoda(jugador.equipoId)) return { ok: false, error: 'Solo el equipo ganador puede elegir canción, al terminar.' };
+    const r = this.boda.proponer(jugadorId, jugador.nombre, titulo, artista);
+    if (r.ok) this.notificar();
+    return r;
   }
 
   mensajeControl(): MensajeControl {

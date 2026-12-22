@@ -275,3 +275,40 @@ describe('mensajes y avisos', () => {
     expect(equipoEnTurno(juego.partida.estado)).toBe('e1');
   });
 });
+
+describe('canción para la boda', () => {
+  /** Juega 1 ronda con 3 equipos: acierta solo el primero, así que gana el e1. */
+  function hastaElFinal() {
+    const m = montar(configCon({ rondas: 1 }, 'continua'));
+    for (let guardia = 0; m.juego.partida.estado.fase !== 'FINAL' && guardia < 40; guardia++) {
+      const e = m.juego.partida.estado;
+      const primero = equipoEnTurno(e) === 'e1';
+      if (e.fase === 'TURNO') m.control({ tipo: 'girar' });
+      else if (e.fase === 'GIRANDO') m.control({ tipo: 'empezarPrueba' });
+      else if (e.fase === 'PRUEBA') m.control({ tipo: 'responder', respuesta: { tipo: 'dj', acierto: primero } });
+      else if (e.fase === 'ROBO') m.control({ tipo: 'nadieRoba' });
+      else if (e.fase === 'SOLUCION') m.control({ tipo: 'siguiente' });
+    }
+    expect(m.juego.partida.estado.fase).toBe('FINAL');
+    return m;
+  }
+
+  it('solo puede elegir quien está en el equipo ganador, y solo al final', () => {
+    const { juego } = montar();
+    expect(juego.proponerBoda(M.e1, 'A', 'B').ok).toBe(false); // todavía no ha terminado
+    expect(juego.mensajeJugador(M.e1)?.puedeProponerBoda).toBe(false);
+  });
+  it('el ganador propone, cambia su canción y el perdedor no puede', () => {
+    const { juego } = hastaElFinal();
+    expect(juego.partida.estado.ganadores).toEqual(['e1']);
+    expect(juego.mensajeJugador(M.e1)?.puedeProponerBoda).toBe(true);
+    expect(juego.proponerBoda(M.e1, 'Perfect', 'Ed Sheeran').ok).toBe(true);
+    expect(juego.mensajeJugador(M.e1)?.miCancionBoda).toEqual({ titulo: 'Perfect', artista: 'Ed Sheeran' });
+    expect(juego.proponerBoda(M.e1, 'Hallelujah', 'Jeff Buckley').ok).toBe(true);
+    expect(juego.boda.contar()).toBe(1);
+    const perdedor = juego.proponerBoda(M.e2, 'X', 'Y');
+    expect(perdedor.ok).toBe(false);
+    expect(juego.mensajeJugador(M.e2)?.puedeProponerBoda).toBe(false);
+    expect(juego.proponerBoda('movil-9999', 'X', 'Y').ok).toBe(false);
+  });
+});

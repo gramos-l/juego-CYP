@@ -6,16 +6,18 @@ import { urlWs, useConexion } from '../compartido/conexion';
 import { useCuenta } from '../compartido/tiempo';
 import { deshacer, obtener } from './api';
 import { Ajustes, type InfoRed } from './Ajustes';
+import { Boda } from './Boda';
 import { Canciones } from './Canciones';
 import { Equipos } from './Equipos';
 import { Partida } from './Partida';
 
-type Pestana = 'partida' | 'equipos' | 'canciones' | 'ajustes';
+type Pestana = 'partida' | 'equipos' | 'canciones' | 'boda' | 'ajustes';
 
 const PESTANAS: Array<[Pestana, string]> = [
   ['partida', 'Partida'],
   ['equipos', 'Equipos'],
   ['canciones', 'Canciones'],
+  ['boda', 'Boda'],
   ['ajustes', 'Ajustes'],
 ];
 
@@ -95,6 +97,7 @@ function App() {
       )}
       {pestana === 'equipos' && <Equipos datos={datos} avisar={avisar} />}
       {pestana === 'canciones' && <Canciones avisar={avisar} />}
+      {pestana === 'boda' && <Boda avisar={avisar} version={recibidoEn} />}
       {pestana === 'ajustes' && (
         <Ajustes datos={datos} red={red} avisar={avisar} mostrarSiempre={mostrarSiempre} alCambiarMostrarSiempre={cambiarMostrar} alEmpezar={() => setPestana('partida')} />
       )}
