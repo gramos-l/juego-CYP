@@ -101,7 +101,9 @@ describe('fotos en el servidor', () => {
     expect((await subir(FOTO, { 'x-jugador': 'movil-desconocido' })).status).toBe(400);
     expect((await subir('GIF89a-no-soy-jpeg')).status).toBe(400);
     expect((await subir(FOTO, { 'content-type': 'text/html' })).status).toBeGreaterThanOrEqual(400);
-    expect((await subir(Buffer.alloc(MAX_BYTES_FOTO + 10, 1))).status).toBe(413);
+    // El servidor corta una subida demasiado grande en cuanto lo sabe: el cliente ve un 413 o la conexión cerrada.
+    const enorme = await subir(Buffer.alloc(MAX_BYTES_FOTO + 10, 1)).then((r) => r.status, () => 'cortada');
+    expect([413, 'cortada']).toContain(enorme);
     expect(app.juego.mensajePantalla().jugadores[0]!.fotoUrl).toBeNull();
   });
   it('solo sirve nombres de 16 hexadecimales: no se escapa de la carpeta', async () => {
