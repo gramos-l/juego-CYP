@@ -19,7 +19,7 @@
     c4: { id: 'c4', titulo: 'Bailando', artista: 'Enrique Iglesias', anio: 2014 },
     c5: { id: 'c5', titulo: 'Livin la vida loca', artista: 'Ricky Martin', anio: 1999 },
   };
-  var LINEAS = { e1: ['c2', 'c5'], e2: ['c1'], e3: ['c4'], e4: ['c3'] };
+  var TRIO = [CANCIONES.c3, CANCIONES.c2, CANCIONES.c5]; // se enseñan desordenadas; la solución las ordena por año
   var NOMBRES = [['Marta', 'e1'], ['Pepe', 'e1'], ['Carmen', 'e1'], ['Lucía', 'e2'], ['Tío Paco', 'e2'], ['Nerea', 'e3'], ['Dani', 'e3'], ['Álvaro', 'e4'], ['Sofía', 'e4']];
   var JUGADORES = NOMBRES.map(function (n, i) {
     return { id: 'movil-' + i, nombre: n[0], equipoId: n[1], conMovil: i !== 4, publico: 'abcdef012345678' + i, foto: 0, fotoUrl: null };
@@ -29,11 +29,12 @@
   var ESCENAS = {
     inicio: { nombre: 'Entrada', fase: 'INICIO' },
     turno: { nombre: 'Turno', fase: 'TURNO' },
-    girando: { nombre: 'Girando', fase: 'GIRANDO', prueba: 'cronologia', cancion: 'c3' },
-    cronologia: { nombre: 'Cronología', fase: 'PRUEBA', prueba: 'cronologia', cancion: 'c3', reloj: 22000 },
+    girando: { nombre: 'Girando', fase: 'GIRANDO', prueba: 'cronologia' },
+    cronologia: { nombre: 'Cronología', fase: 'PRUEBA', prueba: 'cronologia', reloj: 22000 },
     artista: { nombre: 'Artista', fase: 'PRUEBA', prueba: 'artista', cancion: 'c1', reloj: 8000 },
     robo: { nombre: 'Robo', fase: 'ROBO', prueba: 'titulo', cancion: 'c1', resultado: 'fallo' },
     solucion: { nombre: 'Solución (acierta)', fase: 'SOLUCION', prueba: 'artista', cancion: 'c1', resultado: 'acierto' },
+    solucionCrono: { nombre: 'Solución cronología', fase: 'SOLUCION', prueba: 'cronologia', resultado: 'acierto' },
     fallo: { nombre: 'Solución (falla)', fase: 'SOLUCION', prueba: 'titulo', cancion: 'c2', resultado: 'nadie-roba' },
     pausa: { nombre: 'Pausa', fase: 'PRUEBA', prueba: 'decada', cancion: 'c4', reloj: 9000, pausado: true },
     final: { nombre: 'Final', fase: 'FINAL', cancion: 'c5', ganadores: ['e1'] },
@@ -58,9 +59,11 @@
       ajustePrueba: aj ? { puntos: aj[0], segundos: aj[1] } : null,
       ladronId: e.fase === 'ROBANDO' ? 'e3' : null, resultado: e.resultado || null,
       equipos: EQUIPOS.map(function (q) {
-        return { id: q.id, nombre: q.nombre, puntos: q.puntos, linea: (LINEAS[q.id] || []).map(function (c) { return CANCIONES[c]; }) };
+        return { id: q.id, nombre: q.nombre, puntos: q.puntos };
       }),
-      solucion: (e.fase === 'SOLUCION' || e.fase === 'FINAL') ? CANCIONES[e.cancion] : null,
+      solucion: (e.fase === 'SOLUCION' || e.fase === 'FINAL') && e.prueba !== 'cronologia' ? CANCIONES[e.cancion] : null,
+      trio: e.prueba === 'cronologia' && ['PRUEBA', 'ROBO', 'ROBANDO', 'SOLUCION'].indexOf(e.fase) >= 0 ? TRIO.map(function (c) { return { id: c.id, titulo: c.titulo, artista: c.artista }; }) : null,
+      solucionOrden: e.prueba === 'cronologia' && e.fase === 'SOLUCION' ? TRIO.slice().sort(function (a, b) { return a.anio - b.anio; }) : null,
       empate: 'ninguno', ganadores: e.ganadores || [],
       config: { robo: true, puntosRobo: 1, segundosRobo: 15 },
     };
@@ -79,7 +82,8 @@
       base.puedeProponerBoda = e.fase === 'FINAL'; base.miCancionBoda = null; base.miFotoUrl = null; base.miNombre = 'Marta';
     } else {
       base.codigo = 'G7C4'; base.entradaAbierta = true; base.jugadores = JUGADORES;
-      base.cancionOculta = e.cancion && e.fase !== 'TURNO' && e.fase !== 'INICIO' ? CANCIONES[e.cancion] : null;
+      base.trioOculto = e.prueba === 'cronologia' && e.fase !== 'TURNO' && e.fase !== 'INICIO' ? TRIO : null;
+      base.cancionOculta = e.prueba !== 'cronologia' && e.cancion && e.fase !== 'TURNO' && e.fase !== 'INICIO' ? CANCIONES[e.cancion] : null;
       base.puedeDeshacer = e.fase !== 'INICIO'; base.rebarajadas = 0;
     }
     return base;

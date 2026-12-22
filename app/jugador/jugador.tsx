@@ -4,7 +4,7 @@ import type { Respuesta } from '../../juego';
 import type { MensajeJugador } from '../../servidor/juego';
 import '../compartido/estilos.css';
 import { Belen, Guirnalda } from '../compartido/adornos';
-import { LineaTemporal, Marcador } from '../compartido/componentes';
+import { ListaCanciones, Marcador, OrdenarCanciones } from '../compartido/componentes';
 import { colorDeEquipo } from '../compartido/equipos';
 import { FotoPerfil } from './FotoPerfil';
 import { idAleatorio, urlWs, useConexion } from '../compartido/conexion';
@@ -368,20 +368,27 @@ function Pregunta(props: {
 }) {
   const { datos, cuenta, ultimos, puedeResponder, alResponder } = props;
   const info = INFO_PRUEBA[datos.prueba!];
-  const [hueco, setHueco] = useState<number | null>(null);
+  const [orden, setOrden] = useState<string[]>(() => (datos.trio ?? []).map((c) => c.id));
   const [decada, setDecada] = useState<number | null>(null);
   const [enviado, setEnviado] = useState(false);
 
   // Nueva pregunta: se limpia lo elegido.
   useEffect(() => {
-    setHueco(null);
+    setOrden((datos.trio ?? []).map((c) => c.id));
     setDecada(null);
     setEnviado(false);
-  }, [datos.fase, datos.equipoEnTurnoId, datos.prueba]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [datos.fase, datos.equipoEnTurnoId, datos.prueba, datos.trio?.map((c) => c.id).join(',')]);
 
   const bloqueado = datos.pausado || cuenta.agotado || !cuenta.corriendo || enviado;
-  // La línea es la del equipo que juega el turno, también cuando otro equipo roba.
-  const equipoDeLaLinea = datos.equipos.find((e) => e.id === datos.equipoEnTurnoId);
+  const equipoQueJuega = datos.equipos.find((e) => e.id === datos.equipoEnTurnoId);
+  const mover = (desde: number, hasta: number) =>
+    setOrden((previo) => {
+      const nuevo = [...previo];
+      const [id] = nuevo.splice(desde, 1);
+      nuevo.splice(hasta, 0, id as string);
+      return nuevo;
+    });
   const total = datos.ajustePrueba?.segundos ?? 1;
 
   return (
@@ -396,13 +403,14 @@ function Pregunta(props: {
       <p style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>{info.descripcion}</p>
       <p style={{ fontSize: 18, fontWeight: 600 }}>{info.pregunta}</p>
 
-      {!puedeResponder && <p>{datos.fase === 'ROBANDO' ? `Roba ${datos.equipos.find((e) => e.id === datos.ladronId)?.nombre ?? 'otro equipo'}.` : `Responde ${equipoDeLaLinea?.nombre}.`}</p>}
+      {!puedeResponder && <p>{datos.fase === 'ROBANDO' ? `Roba ${datos.equipos.find((e) => e.id === datos.ladronId)?.nombre ?? 'otro equipo'}.` : `Responde ${equipoQueJuega?.nombre}.`}</p>}
 
-      {puedeResponder && datos.prueba === 'cronologia' && equipoDeLaLinea && (
+      {datos.trio && !puedeResponder && <ListaCanciones canciones={datos.trio} />}
+      {puedeResponder && datos.prueba === 'cronologia' && datos.trio && (
         <>
-          <LineaTemporal canciones={equipoDeLaLinea.linea} seleccion={hueco} alSeleccionar={bloqueado ? undefined : setHueco} />
-          <button className="ok" disabled={hueco === null || bloqueado} onClick={() => { setEnviado(true); alResponder({ tipo: 'hueco', indice: hueco as number }); }}>
-            Confirmar respuesta
+          <OrdenarCanciones canciones={datos.trio} orden={orden} alMover={mover} bloqueado={bloqueado} />
+          <button className="ok" disabled={bloqueado} onClick={() => { setEnviado(true); alResponder({ tipo: 'orden', ids: orden }); }}>
+            Confirmar este orden
           </button>
         </>
       )}
@@ -449,6 +457,7 @@ function Solucion({ datos }: { datos: MensajeJugador }) {
           <b>{datos.solucion.titulo}</b><br />{datos.solucion.artista} · {datos.solucion.anio}
         </p>
       )}
+      {datos.solucionOrden && <ListaCanciones canciones={datos.solucionOrden} />}
     </section>
   );
 }

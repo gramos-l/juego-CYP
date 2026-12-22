@@ -65,13 +65,14 @@ export interface Estado {
   ordenTurnos: string[];
   /** Posición actual dentro de `ordenTurnos`. */
   turno: number;
-  /** Línea temporal de cada equipo, siempre ordenada por año. */
-  lineas: Record<string, Cancion[]>;
   canciones: Cancion[];
-  /** Ids de canciones que ya han salido (o están en una línea). */
+  /** Ids de canciones que ya han salido. */
   usadas: string[];
   prueba: Prueba | null;
+  /** La canción de las pruebas de una sola canción. En Cronología es `null` y se usa `trio`. */
   cancionActual: Cancion | null;
+  /** Las tres canciones a ordenar en la prueba de Cronología (vacío en las demás). */
+  trio: Cancion[];
   ladronId: string | null;
   resultado: Resultado | null;
   historial: Apunte[];
@@ -88,7 +89,8 @@ export interface Partida {
 }
 
 export type Respuesta =
-  | { tipo: 'hueco'; indice: number }
+  /** Ids de las tres canciones, de la más antigua a la más nueva. */
+  | { tipo: 'orden'; ids: string[] }
   | { tipo: 'decada'; decada: number }
   | { tipo: 'dj'; acierto: boolean };
 

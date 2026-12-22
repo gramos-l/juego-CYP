@@ -79,8 +79,8 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
     };
   }, []);
 
-  const abrirSpotify = async () => {
-    const id = Number(datos.cancionOculta?.id.replace(/^c/, ''));
+  const abrirSpotify = async (cancionId: string | undefined = datos.cancionOculta?.id) => {
+    const id = Number(cancionId?.replace(/^c/, ''));
     const r = await obtener<{ url: string }>(`/api/control/canciones/spotify?id=${id}`);
     if (r.ok) window.open(r.url, '_blank', 'noopener');
     else avisar(r.error);
@@ -148,7 +148,7 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
               >
                 Mantén para ver (V)
               </button>
-              <button className="peque" onClick={abrirSpotify}>Abrir en Spotify</button>
+              <button className="peque" onClick={() => void abrirSpotify()}>Abrir en Spotify</button>
               <button className="sec peque" onClick={async () => {
                 const c = datos.cancionOculta;
                 if (!c) return;
@@ -166,6 +166,29 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
               </div>
             )}
             <p className="nota">Spotify puede enseñar el título: déjalo en la pantalla del Mac, no en la tele.</p>
+          </div>
+        )}
+
+        {datos.trioOculto && (
+          <div className="cancion" aria-live="polite">
+            <span className="grande" style={{ fontSize: 24 }}>Las tres canciones</span>
+            <ol style={{ margin: 0, paddingLeft: 22, display: 'grid', gap: 6 }}>
+              {datos.trioOculto.map((c) => (
+                <li key={c.id}>
+                  <span className="fila" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+                    <span><b>{c.titulo}</b> · {c.artista}<br /><span className="grande">{verCancion ? c.anio : '····'}</span></span>
+                    <button className="peque" onClick={() => void abrirSpotify(c.id)} aria-label={`Abrir ${c.titulo} en Spotify`}>Spotify</button>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="fila">
+              <button className="sec peque" onPointerDown={() => setMirando(true)} onPointerUp={() => setMirando(false)} onPointerLeave={() => setMirando(false)} onPointerCancel={() => setMirando(false)} onContextMenu={(e) => e.preventDefault()} aria-pressed={mirando} style={{ touchAction: 'none', userSelect: 'none' }}>Mantén para ver los años (V)</button>
+              {(datos.fase === 'GIRANDO' || datos.fase === 'PRUEBA') && (
+                <button className="sec peque" onClick={() => void hacer({ tipo: 'cambiarCancion' })}>Cambiar canciones</button>
+              )}
+            </div>
+            <p className="nota">Los años no están en la tele hasta la solución. El orden de arriba abajo es el que ven los jugadores al empezar.</p>
           </div>
         )}
 

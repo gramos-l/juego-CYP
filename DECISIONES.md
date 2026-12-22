@@ -48,3 +48,15 @@ Cosas que se eligieron por sencillez y son fáciles de cambiar.
 
 ## Pendiente de decidir
 - Node del equipo de desarrollo es v25 (no LTS). El prompt pide LTS 22/24.
+
+## Cronología con tres canciones (22-12-2026)
+
+**Pedido del DJ.** La prueba de Cronología da tres canciones y el equipo las ordena de la más antigua a la más nueva. Solo vale si acierta el orden de las tres.
+
+- Se eliminan las líneas del tiempo por equipo y el reparto inicial de tres canciones. Ya no hay «huecos»: la respuesta es `{ tipo: 'orden', ids }`.
+- El trío se elige con años distintos siempre que sea posible. Si dos son del mismo año, vale cualquier orden entre ellas.
+- Quien roba ordena las mismas tres canciones.
+- A todos se les enseñan título y artista del trío durante la prueba (hace falta para ordenarlas), pero nunca el año hasta la solución.
+- La partida solo necesita 3 canciones. Si no quedan tres libres se vuelven a barajar todas.
+- Década dura 20 s por defecto (antes 15).
+- **Partidas guardadas antes de este cambio:** se reproducen con semilla y las reglas distintas no cuadran. Al arrancar, si no se pueden reproducir, se hace una copia (`partida-no-recuperable`) y se empieza otra con los mismos equipos y la misma lista de jugadores.

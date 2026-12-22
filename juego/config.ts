@@ -5,7 +5,7 @@ export const CONFIG_POR_DEFECTO: Config = {
     cronologia: { activa: true, puntos: 2, segundos: 30 },
     artista: { activa: true, puntos: 1, segundos: 20 },
     titulo: { activa: true, puntos: 1, segundos: 20 },
-    decada: { activa: true, puntos: 1, segundos: 15 },
+    decada: { activa: true, puntos: 1, segundos: 20 },
     continua: { activa: true, puntos: 2, segundos: 25 },
   },
   rondas: 5,
@@ -18,7 +18,6 @@ export const MIN_EQUIPOS = 2;
 export const MAX_EQUIPOS = 8;
 export const MIN_RONDAS = 1;
 export const MAX_RONDAS = 30;
-export const CANCIONES_INICIALES_POR_EQUIPO = 3;
 
 /** Devuelve un texto de error, o null si todo es válido. */
 export function validarConfig(config: Config): string | null {

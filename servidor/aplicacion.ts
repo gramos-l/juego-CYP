@@ -2,11 +2,11 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CONFIG_POR_DEFECTO, PRUEBAS, validarConfig, type Config, type Equipo } from '../juego';
-import { abrirBdConCopias, crearCopia, listarCopias, restaurarCopia } from './copias';
+import { abrirBdConCopias, crearCopia, crearCopiaSincrona, listarCopias, restaurarCopia } from './copias';
 import type { Boda } from './boda';
 import { Catalogo } from './catalogoBd';
 import { Juego } from './juego';
-import { limpiarNombre } from './sala';
+import { Sala, limpiarNombre } from './sala';
 import { Sesion } from './sesion';
 
 export interface Rutas {
@@ -92,7 +92,7 @@ export class Aplicacion {
     this._catalogo = new Catalogo(this.db);
     if (this.opciones.csvInicial) this._catalogo.sembrarSiVacio(this.opciones.csvInicial);
 
-    const sesion = Sesion.continuar(this.db);
+    const sesion = this.continuarOArchivar();
     if (sesion) {
       this._juego = this.crearJuego(sesion);
       return;
@@ -101,6 +101,30 @@ export class Aplicacion {
     const creada = this.crearSesion(nombres, CONFIG_POR_DEFECTO);
     if (!creada.ok) throw new Error(creada.error);
     this._juego = this.crearJuego(creada.sesion);
+  }
+
+  /**
+   * Continúa la última partida. Si se guardó con reglas de una versión anterior y ya no se puede
+   * reproducir, no se pierde nada: se hace una copia y se empieza otra con los mismos equipos y la
+   * misma lista de jugadores.
+   */
+  private continuarOArchivar(): Sesion | null {
+    try {
+      return Sesion.continuar(this.db);
+    } catch {
+      const antigua = this.db.prepare('SELECT id, equipos FROM partidas ORDER BY id DESC LIMIT 1').get() as
+        | { id: number; equipos: string }
+        | undefined;
+      if (!antigua) return null;
+      crearCopiaSincrona(this.db, this.rutas.copias, 'partida-no-recuperable');
+      const equipos = JSON.parse(antigua.equipos) as Equipo[];
+      const creada = this.crearSesion(equipos.map((e) => e.nombre), CONFIG_POR_DEFECTO);
+      if (!creada.ok) throw new Error(creada.error);
+      new Sala(this.db, creada.sesion.partidaId, equipos.map((e) => e.id)).copiarDe(
+        new Sala(this.db, antigua.id, equipos.map((e) => e.id)),
+      );
+      return creada.sesion;
+    }
   }
 
   private crearJuego(sesion: Sesion): Juego {

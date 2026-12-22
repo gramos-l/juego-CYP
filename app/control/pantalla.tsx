@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { MensajePantalla } from '../../servidor/juego';
 import '../compartido/estilos.css';
 import { Belen, Guirnalda } from '../compartido/adornos';
-import { Avatares, Confeti, LineaTemporal, Marcador } from '../compartido/componentes';
+import { Avatares, Confeti, ListaCanciones, Marcador } from '../compartido/componentes';
 import { colorDeEquipo } from '../compartido/equipos';
 import { urlWs, useConexion } from '../compartido/conexion';
 import { INFO_PRUEBA } from '../compartido/pruebas';
@@ -183,9 +183,9 @@ function App() {
             <p style={{ fontSize: '1.6em', fontWeight: 700 }}>{info.descripcion}</p>
             <div className={`reloj${ultimos ? ' urgente' : ''}`} role="timer" aria-live="off" style={{ fontSize: '9em' }}>{cuenta.segundos}</div>
             <div className="barra" aria-hidden="true"><i style={{ width: `${Math.min(100, (cuenta.ms / (total * 1000)) * 100)}%` }} /></div>
-            {datos.prueba === 'cronologia' && enTurno && (
-              <div style={{ width: '100%', display: 'grid', justifyItems: 'center' }}>
-                <LineaTemporal canciones={enTurno.linea} />
+            {datos.trio && (
+              <div style={{ width: '100%', display: 'grid', justifyItems: 'center', fontSize: '1.1em' }}>
+                <ListaCanciones canciones={datos.trio} />
               </div>
             )}
             <p className="nota" style={{ fontSize: '1em' }}>{info.valida === 'dj' ? 'Se responde en voz alta; valida el DJ.' : 'Se responde desde el móvil.'} Vale {datos.ajustePrueba?.puntos} {datos.ajustePrueba?.puntos === 1 ? 'punto' : 'puntos'}.</p>
@@ -274,6 +274,11 @@ function Solucion({ datos }: { datos: MensajePantalla }) {
           <p className="reloj" style={{ fontSize: '5em' }}>{datos.solucion.anio}</p>
           <p className="grande" style={{ fontSize: '2.6em' }}>{datos.solucion.titulo}</p>
           <p style={{ fontSize: '1.8em', margin: 0 }}>{datos.solucion.artista}</p>
+        </div>
+      )}
+      {datos.solucionOrden && (
+        <div style={{ width: 'min(100%, 30em)', fontSize: '1.3em' }}>
+          <ListaCanciones canciones={datos.solucionOrden} />
         </div>
       )}
       {bien && <Confeti cantidad={40} />}

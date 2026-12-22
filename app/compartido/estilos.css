@@ -65,20 +65,19 @@ label { font-weight: 600; }
 .eq b { overflow-wrap: anywhere; }
 .eq .grande { font-size: 34px; color: var(--oro-oscuro); }
 
-/* Línea temporal */
-.linea { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; width: 100%; max-width: 520px; }
-.linea li.cancion {
+/* Canciones de la prueba de Cronología */
+.trio { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; width: 100%; max-width: 560px; }
+.trio li.cancion {
   display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; background: #fff; color: var(--ink);
   border-radius: 12px; padding: 8px 12px; text-align: left; line-height: 1.25;
 }
-.linea li.cancion .grande { font-size: 22px; }
-.linea button.hueco {
-  width: 100%; min-height: 44px; background: transparent; color: inherit; border: 2px dashed currentColor; box-shadow: none; font-size: 15px;
-}
-.linea button.hueco[aria-pressed='true'] { background: #fff8e84d; border-style: solid; outline: none; }
+.trio li.cancion .grande { font-size: 22px; text-align: center; }
+.trio li.ordenable { grid-template-columns: 40px 1fr auto; }
+.trio .flechas { display: grid; gap: 4px; }
+.trio .flechas button { min-width: 44px; padding: 0; }
 
 /* Las cifras van en Figtree: las de Berkshire son de estilo antiguo y el 0 parece una «o». */
-.reloj, .eq .grande, .linea .grande { font-family: 'Figtree Variable', Figtree, sans-serif; font-weight: 900; }
+.reloj, .eq .grande, .trio .grande { font-family: 'Figtree Variable', Figtree, sans-serif; font-weight: 900; }
 .reloj { font-variant-numeric: tabular-nums; line-height: 1; }
 .barra { width: 100%; height: 14px; border-radius: 9px; background: #0003; overflow: hidden; }
 .barra i { display: block; height: 100%; background: currentColor; transition: width 0.2s linear; }

@@ -1,6 +1,7 @@
 import {
   PRUEBAS,
   equipoEnTurno,
+  porAnio,
   marcador,
   rondaActual,
   type Cancion,
@@ -25,12 +26,17 @@ export interface CancionPublica {
   anio: number;
 }
 
+/** Lo que se sabe de una canción antes de la solución: sin el año, que es lo que hay que averiguar. */
+export interface CancionSinAnio {
+  id: string;
+  titulo: string;
+  artista: string;
+}
+
 export interface EquipoPublico {
   id: string;
   nombre: string;
   puntos: number;
-  /** Canciones ya reveladas en su línea temporal, ordenadas por año. */
-  linea: CancionPublica[];
 }
 
 export interface VistaPublica {
@@ -49,6 +55,10 @@ export interface VistaPublica {
   equipos: EquipoPublico[];
   /** Solo existe en SOLUCION y FINAL. */
   solucion: CancionPublica | null;
+  /** Cronología: las tres canciones a ordenar, sin año, mientras se juega la prueba. */
+  trio: CancionSinAnio[] | null;
+  /** Cronología: las tres canciones con su año y en el orden correcto. Solo en SOLUCION. */
+  solucionOrden: CancionPublica[] | null;
   empate: Estado['empate'];
   ganadores: string[];
   config: Pick<Config, 'robo' | 'puntosRobo' | 'segundosRobo'>;
@@ -63,6 +73,10 @@ export interface VistaJugador extends VistaPublica {
 }
 
 const publica = (c: Cancion): CancionPublica => ({ id: c.id, titulo: c.titulo, artista: c.artista, anio: c.anio });
+
+const sinAnio = (c: Cancion): CancionSinAnio => ({ id: c.id, titulo: c.titulo, artista: c.artista });
+
+const FASES_CON_TRIO: readonly Fase[] = ['PRUEBA', 'ROBO', 'ROBANDO', 'SOLUCION'];
 
 const solucionVisible = (fase: Fase): boolean => fase === 'SOLUCION' || fase === 'FINAL';
 
@@ -85,9 +99,10 @@ export function vistaPantalla(estado: Estado): VistaPublica {
       id: e.id,
       nombre: e.nombre,
       puntos: puntos[e.id] ?? 0,
-      linea: (estado.lineas[e.id] ?? []).map(publica),
     })),
     solucion: solucionVisible(estado.fase) && estado.cancionActual ? publica(estado.cancionActual) : null,
+    trio: estado.prueba === 'cronologia' && FASES_CON_TRIO.includes(estado.fase) ? estado.trio.map(sinAnio) : null,
+    solucionOrden: estado.prueba === 'cronologia' && estado.fase === 'SOLUCION' ? porAnio(estado.trio).map(publica) : null,
     empate: estado.empate,
     ganadores: estado.ganadores,
     config: { robo: estado.config.robo, puntosRobo: estado.config.puntosRobo, segundosRobo: estado.config.segundosRobo },
@@ -107,6 +122,8 @@ export function vistaJugador(estado: Estado, miEquipoId: string): VistaJugador {
 /** Control (solo desde el propio Mac) ve todo, incluida la canción oculta. */
 export interface VistaControl extends VistaPublica {
   cancionOculta: CancionPublica | null;
+  /** Cronología: las tres canciones con año, en el orden en que se enseñan a los jugadores. */
+  trioOculto: CancionPublica[] | null;
   puedeDeshacer: boolean;
   rebarajadas: number;
 }
@@ -115,6 +132,7 @@ export function vistaControl(estado: Estado, puedeDeshacer: boolean): VistaContr
   return {
     ...vistaPantalla(estado),
     cancionOculta: estado.cancionActual ? publica(estado.cancionActual) : null,
+    trioOculto: estado.prueba === 'cronologia' && estado.trio.length > 0 ? estado.trio.map(publica) : null,
     puedeDeshacer,
     rebarajadas: estado.rebarajadas,
   };

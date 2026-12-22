@@ -229,9 +229,9 @@ export class Juego {
     return this.aplicar(`j:${jugadorId}:${idAccion}`, accion);
   }
 
-  /** Un móvil nunca valida: solo puede elegir un hueco o una década. */
+  /** Un móvil nunca valida: solo puede ordenar las tres canciones o elegir una década. */
   private respuestaDeMovilValida(respuesta: Respuesta): boolean {
-    return respuesta.tipo === 'hueco' || respuesta.tipo === 'decada';
+    return respuesta.tipo === 'orden' || respuesta.tipo === 'decada';
   }
 
   // ---------- Desde Control ----------

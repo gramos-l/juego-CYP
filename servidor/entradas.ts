@@ -20,8 +20,10 @@ export function validarIdAccion(x: unknown): string | null {
 export function validarRespuesta(x: unknown): Respuesta | null {
   if (!esObjeto(x)) return null;
   switch (x.tipo) {
-    case 'hueco':
-      return esEntero(x.indice) && x.indice >= 0 && x.indice <= 1000 ? { tipo: 'hueco', indice: x.indice } : null;
+    case 'orden':
+      return Array.isArray(x.ids) && x.ids.length === 3 && x.ids.every((id) => typeof id === 'string' && id.length >= 1 && id.length <= 40)
+        ? { tipo: 'orden', ids: x.ids as string[] }
+        : null;
     case 'decada':
       return esEntero(x.decada) && x.decada % 10 === 0 && x.decada >= 1900 && x.decada <= 2100
         ? { tipo: 'decada', decada: x.decada }

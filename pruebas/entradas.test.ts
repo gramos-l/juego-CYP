@@ -3,17 +3,17 @@ import { validarAccion, validarIdAccion, validarIntento, validarRespuesta } from
 
 describe('validarRespuesta', () => {
   it('acepta las tres formas válidas', () => {
-    expect(validarRespuesta({ tipo: 'hueco', indice: 2 })).toEqual({ tipo: 'hueco', indice: 2 });
+    expect(validarRespuesta({ tipo: 'orden', ids: ['c1', 'c2', 'c3'] })).toEqual({ tipo: 'orden', ids: ['c1', 'c2', 'c3'] });
     expect(validarRespuesta({ tipo: 'decada', decada: 1990 })).toEqual({ tipo: 'decada', decada: 1990 });
     expect(validarRespuesta({ tipo: 'dj', acierto: false })).toEqual({ tipo: 'dj', acierto: false });
   });
   it('descarta campos de más', () => {
-    expect(validarRespuesta({ tipo: 'hueco', indice: 1, puntos: 99 })).toEqual({ tipo: 'hueco', indice: 1 });
+    expect(validarRespuesta({ tipo: 'orden', ids: ['a', 'b', 'c'], puntos: 99 })).toEqual({ tipo: 'orden', ids: ['a', 'b', 'c'] });
   });
   it('rechaza valores mal formados', () => {
     for (const x of [
-      null, undefined, 'hueco', 42, [], {}, { tipo: 'hueco' }, { tipo: 'hueco', indice: -1 }, { tipo: 'hueco', indice: 1.5 },
-      { tipo: 'hueco', indice: '1' }, { tipo: 'hueco', indice: 1e9 }, { tipo: 'hueco', indice: NaN },
+      null, undefined, 'orden', 42, [], {}, { tipo: 'orden' }, { tipo: 'orden', ids: [] }, { tipo: 'orden', ids: ['a', 'b'] },
+      { tipo: 'orden', ids: ['a', 'b', 3] }, { tipo: 'orden', ids: 'abc' }, { tipo: 'orden', ids: ['a', 'b', 'c', 'd'] }, { tipo: 'orden', ids: ['a', 'b', ''] },
       { tipo: 'decada', decada: 1995 }, { tipo: 'decada', decada: '1990' }, { tipo: 'decada', decada: 3000 },
       { tipo: 'dj', acierto: 'si' }, { tipo: 'dj' }, { tipo: 'otro' },
     ]) {
@@ -23,14 +23,14 @@ describe('validarRespuesta', () => {
 });
 
 describe('validarIntento (móviles)', () => {
-  it('acepta girar, robar y responder con hueco o década', () => {
+  it('acepta girar, robar y responder con un orden o una década', () => {
     expect(validarIntento({ tipo: 'girar' })).toEqual({ tipo: 'girar' });
     expect(validarIntento({ tipo: 'robar' })).toEqual({ tipo: 'robar' });
     expect(validarIntento({ tipo: 'responder', respuesta: { tipo: 'decada', decada: 2000 } })).toEqual({
       tipo: 'responder',
       respuesta: { tipo: 'decada', decada: 2000 },
     });
-    expect(validarIntento({ tipo: 'responderRobo', respuesta: { tipo: 'hueco', indice: 0 } })?.tipo).toBe('responderRobo');
+    expect(validarIntento({ tipo: 'responderRobo', respuesta: { tipo: 'orden', ids: ['a', 'b', 'c'] } })?.tipo).toBe('responderRobo');
   });
   it('un móvil no puede enviar acciones de Control', () => {
     for (const tipo of ['empezar', 'empezarPrueba', 'siguiente', 'pausar', 'nadieRoba', 'tiempoAgotado', 'cambiarCancion', 'deshacer']) {

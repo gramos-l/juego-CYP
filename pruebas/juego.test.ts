@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CONFIG_POR_DEFECTO, decadaDe, equipoEnTurno, huecoCorrecto, marcador, type Config, type Prueba } from '../juego';
+import { CONFIG_POR_DEFECTO, decadaDe, equipoEnTurno, marcador, porAnio, type Config, type Prueba } from '../juego';
 import { abrirBd } from '../servidor/bd';
 import { Juego, type Intento } from '../servidor/juego';
 import { Sesion } from '../servidor/sesion';
@@ -49,7 +49,10 @@ const intentar = (j: Juego, movil: string, intento: Intento) => j.intentar(movil
 
 /** Lleva la partida a PRUEBA con la prueba pedida. */
 function enPrueba(prueba: Prueba, config?: Config) {
-  const m = montar(config ?? configCon({}, prueba));
+  // Los tests del reloj comprueban la mecánica, no los segundos por defecto: se fijan en 15 para no depender de ellos.
+  const fija = configCon({}, prueba);
+  fija.pruebas.decada.segundos = 15;
+  const m = montar(config ?? fija);
   expect(intentar(m.juego, M.e1, { tipo: 'girar' }).ok).toBe(true);
   m.control({ tipo: 'empezarPrueba' });
   return m;
@@ -112,14 +115,18 @@ describe('responder desde el móvil', () => {
     expect(marcador(juego.partida.estado).e1).toBe(1);
     expect(juego.partida.estado.fase).toBe('SOLUCION');
   });
-  it('cronología: coloca la canción en el hueco elegido', () => {
+  it('cronología: ordenar bien las tres canciones suma los puntos', () => {
     const { juego } = enPrueba('cronologia');
-    const e = juego.partida.estado;
-    const linea = e.lineas.e1!;
-    const hueco = Array.from({ length: linea.length + 1 }, (_, i) => i).find((i) => huecoCorrecto(linea, i, e.cancionActual!.anio))!;
-    expect(intentar(juego, M.e1, { tipo: 'responder', respuesta: { tipo: 'hueco', indice: hueco } }).ok).toBe(true);
-    expect(juego.partida.estado.lineas.e1).toHaveLength(4);
+    const ids = porAnio(juego.partida.estado.trio).map((c) => c.id);
+    expect(intentar(juego, M.e1, { tipo: 'responder', respuesta: { tipo: 'orden', ids } }).ok).toBe(true);
     expect(marcador(juego.partida.estado).e1).toBe(2);
+  });
+  it('cronología: un orden equivocado no suma y abre el robo', () => {
+    const { juego } = enPrueba('cronologia');
+    const ids = porAnio(juego.partida.estado.trio).map((c) => c.id).reverse();
+    expect(intentar(juego, M.e1, { tipo: 'responder', respuesta: { tipo: 'orden', ids } }).ok).toBe(true);
+    expect(marcador(juego.partida.estado).e1).toBe(0);
+    expect(juego.partida.estado.fase).toBe('ROBO');
   });
   it('la primera respuesta confirmada es la que cuenta', () => {
     const { juego } = enPrueba('decada');

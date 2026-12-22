@@ -7,10 +7,10 @@ import {
   decadaDe,
   deshacer,
   equipoEnTurno,
-  huecoCorrecto,
   marcador,
   puntosDe,
   rondaActual,
+  porAnio,
   type Estado,
   type Partida,
 } from '../juego';
@@ -18,15 +18,10 @@ import { canciones, configCon, enPrueba, equipos, ok, partidaEmpezada } from './
 
 const azar = azarConSemilla(7);
 
-/** Hueco correcto e incorrecto para la canción actual, según la línea del equipo en turno. */
-function huecos(estado: Estado): { bueno: number; malo: number } {
-  const linea = estado.lineas[equipoEnTurno(estado) as string] ?? [];
-  const anio = estado.cancionActual?.anio as number;
-  const indices = Array.from({ length: linea.length + 1 }, (_, i) => i);
-  return {
-    bueno: indices.find((i) => huecoCorrecto(linea, i, anio)) as number,
-    malo: indices.find((i) => !huecoCorrecto(linea, i, anio)) as number,
-  };
+/** Orden correcto (de más antigua a más nueva) y uno equivocado (al revés) para el trío en juego. */
+function ordenes(estado: Estado): { bueno: string[]; malo: string[] } {
+  const bueno = porAnio(estado.trio).map((c) => c.id);
+  return { bueno, malo: [...bueno].reverse() };
 }
 
 /** Avanza turnos fallando siempre, sin robo, hasta el final. */
@@ -61,9 +56,9 @@ describe('crearPartida', () => {
     for (const p of Object.values(config.pruebas)) p.activa = false;
     expect(crearPartida(equipos(2), canciones(40), config).ok).toBe(false);
   });
-  it('exige canciones suficientes para repartir 3 por equipo y jugar', () => {
-    expect(crearPartida(equipos(4), canciones(12), CONFIG_POR_DEFECTO).ok).toBe(false);
-    expect(crearPartida(equipos(4), canciones(13), CONFIG_POR_DEFECTO).ok).toBe(true);
+  it('exige al menos tres canciones, las que se ordenan en la Cronología', () => {
+    expect(crearPartida(equipos(4), canciones(2), CONFIG_POR_DEFECTO).ok).toBe(false);
+    expect(crearPartida(equipos(4), canciones(3), CONFIG_POR_DEFECTO).ok).toBe(true);
   });
   it('rechaza ids duplicados de equipos y de canciones', () => {
     const duplicados = [{ id: 'x', nombre: 'A' }, { id: 'x', nombre: 'B' }];
@@ -73,16 +68,11 @@ describe('crearPartida', () => {
 });
 
 describe('empezar', () => {
-  it('reparte 3 canciones distintas y ordenadas a cada equipo', () => {
+  it('pasa a TURNO sin repartir canciones: todas siguen libres', () => {
     const { estado } = partidaEmpezada({ equipos: 4 });
     expect(estado.fase).toBe('TURNO');
-    const ids = Object.values(estado.lineas).flatMap((l) => l.map((c) => c.id));
-    expect(ids).toHaveLength(12);
-    expect(new Set(ids).size).toBe(12);
-    for (const linea of Object.values(estado.lineas)) {
-      expect(linea.map((c) => c.anio)).toEqual([...linea.map((c) => c.anio)].sort((a, b) => a - b));
-    }
-    expect([...estado.usadas].sort()).toEqual([...ids].sort());
+    expect(estado.usadas).toEqual([]);
+    expect(estado.trio).toEqual([]);
   });
   it('solo se puede empezar una vez', () => {
     expect(aplicar(partidaEmpezada(), { tipo: 'empezar' }, azar).ok).toBe(false);
@@ -103,12 +93,26 @@ describe('máquina de estados', () => {
       expect(aplicar(p, accion, azar).ok, accion.tipo).toBe(false);
     }
   });
-  it('girar elige una prueba activa y una canción que no está en ninguna línea', () => {
-    const p = ok(partidaEmpezada(), { tipo: 'girar' }, azar);
-    expect(p.estado.fase).toBe('GIRANDO');
-    expect(p.estado.prueba).not.toBeNull();
-    const enLineas = Object.values(p.estado.lineas).flat().map((c) => c.id);
-    expect(enLineas).not.toContain(p.estado.cancionActual?.id);
+  it('girar elige una prueba activa y su contenido: una canción, o tres si es Cronología', () => {
+    for (let semilla = 1; semilla <= 30; semilla++) {
+      const { estado } = ok(partidaEmpezada(), { tipo: 'girar' }, azarConSemilla(semilla));
+      expect(estado.fase).toBe('GIRANDO');
+      if (estado.prueba === 'cronologia') {
+        expect(estado.cancionActual).toBeNull();
+        expect(new Set(estado.trio.map((c) => c.id)).size).toBe(3);
+        expect(estado.usadas).toEqual(estado.trio.map((c) => c.id));
+      } else {
+        expect(estado.trio).toEqual([]);
+        expect(estado.cancionActual).not.toBeNull();
+      }
+    }
+  });
+  it('el trío de Cronología tiene años distintos siempre que sea posible', () => {
+    const config = configCon({}, 'cronologia');
+    for (let semilla = 1; semilla <= 30; semilla++) {
+      const { estado } = ok(partidaEmpezada({ config }), { tipo: 'girar' }, azarConSemilla(semilla));
+      expect(new Set(estado.trio.map((c) => c.anio)).size).toBe(3);
+    }
   });
   it('solo sale una prueba activa', () => {
     const config = configCon({}, 'decada');
@@ -118,7 +122,7 @@ describe('máquina de estados', () => {
     }
   });
   it('no repite canciones entre turnos', () => {
-    let p = partidaEmpezada({ canciones: 30 });
+    let p = partidaEmpezada({ canciones: 30, config: configCon({}, 'artista') });
     const vistas = new Set<string>();
     for (let i = 0; i < 6; i++) {
       p = ok(ok(ok(p, { tipo: 'girar' }, azar), { tipo: 'empezarPrueba' }), { tipo: 'tiempoAgotado' });
@@ -133,38 +137,76 @@ describe('máquina de estados', () => {
 describe('cronología', () => {
   const config = configCon({}, 'cronologia');
 
-  it('acierto: suma los puntos y la canción entra en la línea en su hueco', () => {
+  it('acierto: ordenar bien las tres canciones suma 2 puntos', () => {
     const p = enPrueba({ config });
-    const { bueno } = huecos(p.estado);
     const equipo = equipoEnTurno(p.estado) as string;
-    const cancion = p.estado.cancionActual!;
-    const r = ok(p, { tipo: 'responder', respuesta: { tipo: 'hueco', indice: bueno } });
+    const r = ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ordenes(p.estado).bueno } });
     expect(r.estado.fase).toBe('SOLUCION');
     expect(r.estado.resultado).toBe('acierto');
     expect(puntosDe(r.estado, equipo)).toBe(2);
-    expect(r.estado.lineas[equipo]).toHaveLength(4);
-    expect(r.estado.lineas[equipo]![bueno]!.id).toBe(cancion.id);
   });
-  it('fallo: 0 puntos, la línea no cambia y pasa a ROBO', () => {
+  it('fallo: un orden equivocado da 0 puntos y pasa a ROBO', () => {
     const p = enPrueba({ config });
-    const { malo } = huecos(p.estado);
     const equipo = equipoEnTurno(p.estado) as string;
-    const r = ok(p, { tipo: 'responder', respuesta: { tipo: 'hueco', indice: malo } });
+    const r = ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ordenes(p.estado).malo } });
     expect(r.estado.fase).toBe('ROBO');
     expect(puntosDe(r.estado, equipo)).toBe(0);
-    expect(r.estado.lineas[equipo]).toHaveLength(3);
+  });
+  it('acertar solo dos de las tres posiciones no cuenta', () => {
+    const p = enPrueba({ config });
+    const [a, b, c] = ordenes(p.estado).bueno as [string, string, string];
+    const r = ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: [a, c, b] } });
+    expect(r.estado.resultado).toBe('fallo');
+  });
+  it('rechaza un orden que no es exactamente el trío (repetidas, ajenas o incompletas)', () => {
+    const p = enPrueba({ config });
+    const [a, b] = ordenes(p.estado).bueno as [string, string, string];
+    for (const ids of [[a, b], [a, a, b], [a, b, 'c999'], [a, b, a, b]]) {
+      expect(aplicar(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids } }, azar).ok, ids.join()).toBe(false);
+    }
+  });
+  it('con dos del mismo año vale cualquier orden entre ellas', () => {
+    const base = enPrueba({ config });
+    const trio = [
+      { id: 'x', titulo: 'X', artista: 'X', anio: 1990 },
+      { id: 'y', titulo: 'Y', artista: 'Y', anio: 1990 },
+      { id: 'z', titulo: 'Z', artista: 'Z', anio: 2000 },
+    ];
+    const p = { ...base, estado: { ...base.estado, trio } };
+    expect(ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ['y', 'x', 'z'] } }).estado.resultado).toBe('acierto');
+    expect(ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ['x', 'z', 'y'] } }).estado.resultado).toBe('fallo');
+  });
+  it('quien roba ordena las mismas tres canciones y gana los puntos del robo', () => {
+    const p = enPrueba({ config });
+    const fallida = ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ordenes(p.estado).malo } });
+    const robando = ok(fallida, { tipo: 'robar', equipoId: 'e2' });
+    const r = ok(robando, { tipo: 'responderRobo', respuesta: { tipo: 'orden', ids: ordenes(p.estado).bueno } });
+    expect(r.estado.resultado).toBe('robo');
+    expect(puntosDe(r.estado, 'e2')).toBe(config.puntosRobo);
   });
   it('rechaza una respuesta de década en una prueba de cronología', () => {
     const p = enPrueba({ config });
     expect(aplicar(p, { tipo: 'responder', respuesta: { tipo: 'decada', decada: 1980 } }, azar).ok).toBe(false);
   });
-  it('el DJ puede validar de palabra y la canción entra ordenada', () => {
+  it('el DJ puede validar de palabra', () => {
     const p = enPrueba({ config });
     const equipo = equipoEnTurno(p.estado) as string;
     const r = ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: true } });
-    const anios = r.estado.lineas[equipo]!.map((c) => c.anio);
-    expect(anios).toEqual([...anios].sort((a, b) => a - b));
-    expect(anios).toHaveLength(4);
+    expect(puntosDe(r.estado, equipo)).toBe(2);
+  });
+  it('cambiar las canciones da otras tres y deja libres las anteriores', () => {
+    const p = enPrueba({ config });
+    const antes = p.estado.trio.map((c) => c.id);
+    const r = ok(p, { tipo: 'cambiarCancion' }, azarConSemilla(99));
+    const despues = r.estado.trio.map((c) => c.id);
+    expect(despues).toHaveLength(3);
+    expect(despues.some((id) => antes.includes(id))).toBe(false);
+    expect(r.estado.usadas.filter((id) => antes.includes(id))).toEqual([]);
+  });
+  it('al pasar al siguiente turno el trío se vacía', () => {
+    const p = enPrueba({ config });
+    const r = ok(ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: true } }), { tipo: 'siguiente' });
+    expect(r.estado.trio).toEqual([]);
   });
 });
 
@@ -184,9 +226,9 @@ describe('década', () => {
     const r = ok(p, { tipo: 'responder', respuesta: { tipo: 'decada', decada } });
     expect(r.estado.resultado).toBe('fallo');
   });
-  it('rechaza un hueco en una prueba de década', () => {
+  it('rechaza un orden de canciones en una prueba de década', () => {
     const p = enPrueba({ config });
-    expect(aplicar(p, { tipo: 'responder', respuesta: { tipo: 'hueco', indice: 0 } }, azar).ok).toBe(false);
+    expect(aplicar(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ['c1', 'c2', 'c3'] } }, azar).ok).toBe(false);
   });
 });
 
@@ -202,7 +244,7 @@ describe('pruebas validadas por el DJ', () => {
   it('rechaza respuestas automáticas en pruebas del DJ', () => {
     const p = enPrueba({ config: configCon({}, 'artista') });
     expect(aplicar(p, { tipo: 'responder', respuesta: { tipo: 'decada', decada: 1980 } }, azar).ok).toBe(false);
-    expect(aplicar(p, { tipo: 'responder', respuesta: { tipo: 'hueco', indice: 0 } }, azar).ok).toBe(false);
+    expect(aplicar(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ['c1', 'c2', 'c3'] } }, azar).ok).toBe(false);
   });
 });
 
@@ -259,18 +301,16 @@ describe('robo', () => {
   it('si nadie roba pasa a la solución', () => {
     expect(ok(fallada(), { tipo: 'nadieRoba' }).estado.resultado).toBe('nadie-roba');
   });
-  it('robar la cronología solo da el punto: la canción no entra en ninguna línea', () => {
+  it('robar la cronología da solo los puntos del robo', () => {
     const base = enPrueba({ config: configCon({}, 'cronologia') });
-    const { bueno, malo } = huecos(base.estado);
+    const { bueno, malo } = ordenes(base.estado);
     const turno = equipoEnTurno(base.estado) as string;
-    const antes = JSON.stringify(base.estado.lineas);
-    const fallo = ok(base, { tipo: 'responder', respuesta: { tipo: 'hueco', indice: malo } });
-    const robo = ok(ok(fallo, { tipo: 'robar', equipoId: turno === 'e1' ? 'e2' : 'e1' }), {
-      tipo: 'responderRobo',
-      respuesta: { tipo: 'hueco', indice: bueno },
-    });
+    const ladron = turno === 'e1' ? 'e2' : 'e1';
+    const fallo = ok(base, { tipo: 'responder', respuesta: { tipo: 'orden', ids: malo } });
+    const robo = ok(ok(fallo, { tipo: 'robar', equipoId: ladron }), { tipo: 'responderRobo', respuesta: { tipo: 'orden', ids: bueno } });
     expect(robo.estado.resultado).toBe('robo');
-    expect(JSON.stringify(robo.estado.lineas)).toBe(antes);
+    expect(puntosDe(robo.estado, ladron)).toBe(base.estado.config.puntosRobo);
+    expect(puntosDe(robo.estado, turno)).toBe(0);
   });
   it('respeta los puntos de robo configurados', () => {
     const config = configCon({ puntosRobo: 3 }, 'titulo');
@@ -297,26 +337,29 @@ describe('cambiar de canción', () => {
 });
 
 describe('fin de canciones', () => {
-  it('vuelve a barajar las que no están en una línea', () => {
-    // 2 equipos: 6 canciones en líneas y 2 libres.
-    let p = partidaEmpezada({ equipos: 2, canciones: 8, config: configCon({ rondas: 3 }, 'artista') });
-    const vistas: string[] = [];
-    for (let turno = 0; turno < 3; turno++) {
+  it('cuando se acaban las canciones libres vuelve a barajar todas', () => {
+    // 4 canciones y 6 turnos con una sola canción cada uno: en el quinto ya no queda ninguna libre.
+    let p = partidaEmpezada({ equipos: 2, canciones: 4, config: configCon({ rondas: 3 }, 'artista') });
+    for (let turno = 0; turno < 6; turno++) {
       p = ok(ok(p, { tipo: 'girar' }, azarConSemilla(turno + 1)), { tipo: 'empezarPrueba' });
-      vistas.push(p.estado.cancionActual!.id);
       p = ok(ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } }), { tipo: 'nadieRoba' });
       p = ok(p, { tipo: 'siguiente' });
     }
+    expect(p.estado.fase).toBe('FINAL');
     expect(p.estado.rebarajadas).toBe(1);
-    const enLineas = new Set(Object.values(p.estado.lineas).flat().map((c) => c.id));
-    expect(vistas.some((id) => enLineas.has(id))).toBe(false);
   });
-  it('avisa si no queda ninguna canción libre', () => {
-    // Todas las canciones menos una están en líneas (2 equipos, 7 canciones) y la cronología las va ocupando.
-    let p = partidaEmpezada({ equipos: 2, canciones: 7, config: configCon({ rondas: 2 }, 'cronologia') });
+  it('la Cronología necesita tres canciones libres y vuelve a barajar si faltan', () => {
+    let p = partidaEmpezada({ equipos: 2, canciones: 4, config: configCon({ rondas: 2 }, 'cronologia') });
     p = ok(ok(p, { tipo: 'girar' }), { tipo: 'empezarPrueba' });
     p = ok(ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: true } }), { tipo: 'siguiente' });
-    const r = aplicar(p, { tipo: 'girar' }, azar);
+    p = ok(p, { tipo: 'girar' }, azar); // solo quedaba una libre: se vuelven a barajar las cuatro
+    expect(p.estado.rebarajadas).toBe(1);
+    expect(p.estado.trio).toHaveLength(3);
+  });
+  it('avisa si no se pueden cambiar las canciones porque no hay otras', () => {
+    // Solo hay tres canciones y todas están en juego: no hay con qué sustituirlas.
+    const p = ok(partidaEmpezada({ equipos: 2, canciones: 3, config: configCon({}, 'cronologia') }), { tipo: 'girar' });
+    const r = aplicar(p, { tipo: 'cambiarCancion' }, azar);
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/canciones/);
   });
@@ -424,10 +467,10 @@ describe('pausa', () => {
 });
 
 describe('deshacer', () => {
-  it('vuelve al estado anterior, incluidos puntos y líneas', () => {
+  it('vuelve al estado anterior, incluidos puntos y trío', () => {
     const base = enPrueba({ config: configCon({}, 'cronologia') });
-    const { bueno } = huecos(base.estado);
-    const acertada = ok(base, { tipo: 'responder', respuesta: { tipo: 'hueco', indice: bueno } });
+    const { bueno } = ordenes(base.estado);
+    const acertada = ok(base, { tipo: 'responder', respuesta: { tipo: 'orden', ids: bueno } });
     const r = deshacer(acertada);
     expect(r.ok && r.partida.estado).toEqual(base.estado);
     expect(r.ok && r.partida.estado.fase).toBe('PRUEBA');

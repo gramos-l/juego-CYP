@@ -1,10 +1,6 @@
 import { barajar, elegir } from './azar';
-import {
-  CANCIONES_INICIALES_POR_EQUIPO,
-  validarConfig,
-  validarEquipos,
-} from './config';
-import { decadaDe, huecoCorrecto, insertarEnHueco, insertarOrdenada } from './cronologia';
+import { validarConfig, validarEquipos } from './config';
+import { CANCIONES_POR_ORDEN, decadaDe, ordenCorrecto } from './cronologia';
 import {
   PRUEBAS,
   type Accion,
@@ -61,9 +57,8 @@ export function crearPartida(
   if (new Set(canciones.map((c) => c.id)).size !== canciones.length) {
     return { ok: false, error: 'Hay canciones con el mismo id.' };
   }
-  const necesarias = equipos.length * CANCIONES_INICIALES_POR_EQUIPO + 1;
-  if (canciones.length < necesarias) {
-    return { ok: false, error: `Hacen falta al menos ${necesarias} canciones para ${equipos.length} equipos.` };
+  if (canciones.length < CANCIONES_POR_ORDEN) {
+    return { ok: false, error: `Hacen falta al menos ${CANCIONES_POR_ORDEN} canciones.` };
   }
 
   const ordenRonda = equipos.map((e) => e.id);
@@ -76,11 +71,11 @@ export function crearPartida(
     equipos: [...equipos],
     ordenTurnos,
     turno: 0,
-    lineas: Object.fromEntries(equipos.map((e) => [e.id, []])),
     canciones: [...canciones],
     usadas: [],
     prueba: null,
     cancionActual: null,
+    trio: [],
     ladronId: null,
     resultado: null,
     historial: [],
@@ -113,7 +108,7 @@ function ejecutar(estado: Estado, accion: Accion, azar: Azar): Paso {
   if (estado.pausado && !ACCIONES_CON_PAUSA.has(accion.tipo)) return 'La partida está en pausa.';
   switch (accion.tipo) {
     case 'empezar':
-      return empezar(estado, azar);
+      return empezar(estado);
     case 'girar':
       return girar(estado, azar);
     case 'cambiarCancion':
@@ -149,43 +144,46 @@ function requiereFase(estado: Estado, ...fases: Estado['fase'][]): string | null
 
 // ---------- Transiciones ----------
 
-function empezar(estado: Estado, azar: Azar): Paso {
+function empezar(estado: Estado): Paso {
   const error = requiereFase(estado, 'INICIO');
   if (error) return error;
-
-  const barajadas = barajar(estado.canciones, azar);
-  const lineas: Record<string, Cancion[]> = {};
-  const usadas: string[] = [];
-  let cursor = 0;
-  for (const equipo of estado.equipos) {
-    const reparto = barajadas.slice(cursor, cursor + CANCIONES_INICIALES_POR_EQUIPO);
-    cursor += CANCIONES_INICIALES_POR_EQUIPO;
-    lineas[equipo.id] = reparto.reduce<Cancion[]>((linea, c) => insertarOrdenada(linea, c), []);
-    usadas.push(...reparto.map((c) => c.id));
-  }
-  return { ...estado, fase: 'TURNO', lineas, usadas };
+  return { ...estado, fase: 'TURNO' };
 }
 
-function elegirCancion(estado: Estado, azar: Azar, excluirId: string | null): { estado: Estado; cancion: Cancion } | string {
-  const enLineas = new Set(Object.values(estado.lineas).flat().map((c) => c.id));
-  const disponibles = (usadas: Set<string>) =>
-    estado.canciones.filter((c) => !usadas.has(c.id) && !enLineas.has(c.id) && c.id !== excluirId);
+/**
+ * Elige `cantidad` canciones que no hayan salido. Si no quedan bastantes, se vuelven a barajar todas
+ * (menos las excluidas). Cuando se piden varias (Cronología) se intenta que sean de años distintos,
+ * para que el orden correcto no sea ambiguo.
+ */
+function elegirCanciones(
+  estado: Estado,
+  azar: Azar,
+  cantidad: number,
+  excluidas: ReadonlySet<string>,
+): { estado: Estado; canciones: Cancion[] } | string {
+  const disponibles = (usadas: ReadonlySet<string>) =>
+    estado.canciones.filter((c) => !usadas.has(c.id) && !excluidas.has(c.id));
 
   let usadas = estado.usadas;
   let rebarajadas = estado.rebarajadas;
   let pool = disponibles(new Set(usadas));
-  if (pool.length === 0) {
-    // Se acabaron las canciones: se vuelven a barajar todas las que no están en una línea.
+  if (pool.length < cantidad) {
     usadas = [];
     rebarajadas += 1;
     pool = disponibles(new Set());
   }
-  if (pool.length === 0) return 'No quedan canciones disponibles.';
+  if (pool.length < cantidad) return 'No quedan canciones disponibles.';
 
-  // Con la opción activa se agotan primero las que se pueden poner con un clic.
-  const preferidas = estado.config.priorizarPreferidas ? pool.filter((c) => c.preferida === true) : [];
-  const cancion = elegir(preferidas.length > 0 ? preferidas : pool, azar);
-  return { estado: { ...estado, usadas: [...usadas, cancion.id], rebarajadas }, cancion };
+  const elegidas: Cancion[] = [];
+  while (elegidas.length < cantidad) {
+    const libres = pool.filter((c) => !elegidas.some((e) => e.id === c.id));
+    const dedistinto = libres.filter((c) => !elegidas.some((e) => e.anio === c.anio));
+    const candidatas = dedistinto.length > 0 ? dedistinto : libres;
+    // Con la opción activa se agotan primero las que se pueden poner con un clic.
+    const preferidas = estado.config.priorizarPreferidas ? candidatas.filter((c) => c.preferida === true) : [];
+    elegidas.push(elegir(preferidas.length > 0 ? preferidas : candidatas, azar));
+  }
+  return { estado: { ...estado, usadas: [...usadas, ...elegidas.map((c) => c.id)], rebarajadas }, canciones: elegidas };
 }
 
 function girar(estado: Estado, azar: Azar): Paso {
@@ -196,14 +194,16 @@ function girar(estado: Estado, azar: Azar): Paso {
   if (activas.length === 0) return 'Tiene que haber al menos una prueba activa.';
   const prueba = elegir(activas, azar);
 
-  const eleccion = elegirCancion(estado, azar, null);
+  const cuantas = prueba === 'cronologia' ? CANCIONES_POR_ORDEN : 1;
+  const eleccion = elegirCanciones(estado, azar, cuantas, new Set());
   if (typeof eleccion === 'string') return eleccion;
 
   return {
     ...eleccion.estado,
     fase: 'GIRANDO',
     prueba,
-    cancionActual: eleccion.cancion,
+    cancionActual: prueba === 'cronologia' ? null : (eleccion.canciones[0] as Cancion),
+    trio: prueba === 'cronologia' ? eleccion.canciones : [],
     ladronId: null,
     resultado: null,
   };
@@ -213,13 +213,16 @@ function girar(estado: Estado, azar: Azar): Paso {
 function cambiarCancion(estado: Estado, azar: Azar): Paso {
   const error = requiereFase(estado, 'GIRANDO', 'PRUEBA');
   if (error) return error;
-  const actual = estado.cancionActual;
-  if (actual === null) return 'No hay canción que cambiar.';
+  const actuales = estado.prueba === 'cronologia' ? estado.trio : estado.cancionActual ? [estado.cancionActual] : [];
+  if (actuales.length === 0) return 'No hay canción que cambiar.';
 
-  const sinActual: Estado = { ...estado, usadas: estado.usadas.filter((id) => id !== actual.id) };
-  const eleccion = elegirCancion(sinActual, azar, actual.id);
+  const ids = new Set(actuales.map((c) => c.id));
+  const sinActuales: Estado = { ...estado, usadas: estado.usadas.filter((id) => !ids.has(id)) };
+  const eleccion = elegirCanciones(sinActuales, azar, actuales.length, ids);
   if (typeof eleccion === 'string') return eleccion;
-  return { ...eleccion.estado, cancionActual: eleccion.cancion };
+  return estado.prueba === 'cronologia'
+    ? { ...eleccion.estado, trio: eleccion.canciones }
+    : { ...eleccion.estado, cancionActual: eleccion.canciones[0] as Cancion };
 }
 
 function empezarPrueba(estado: Estado): Paso {
@@ -229,22 +232,21 @@ function empezarPrueba(estado: Estado): Paso {
 }
 
 /** ¿Acierta la respuesta? Devuelve un `string` si la respuesta no corresponde a la prueba. */
-function evaluar(estado: Estado, respuesta: Respuesta): { acierto: boolean; indice: number | null } | string {
-  const { prueba, cancionActual } = estado;
-  const equipoId = equipoEnTurno(estado);
-  if (prueba === null || cancionActual === null || equipoId === null) return 'No hay prueba en curso.';
+function evaluar(estado: Estado, respuesta: Respuesta): { acierto: boolean } | string {
+  const { prueba, cancionActual, trio } = estado;
+  if (prueba === null || equipoEnTurno(estado) === null) return 'No hay prueba en curso.';
 
   switch (respuesta.tipo) {
     case 'dj':
-      return { acierto: respuesta.acierto, indice: null };
-    case 'hueco': {
-      if (prueba !== 'cronologia') return 'Esta prueba no se responde con un hueco.';
-      const linea = estado.lineas[equipoId] ?? [];
-      return { acierto: huecoCorrecto(linea, respuesta.indice, cancionActual.anio), indice: respuesta.indice };
+      return { acierto: respuesta.acierto };
+    case 'orden': {
+      if (prueba !== 'cronologia') return 'Esta prueba no se responde ordenando canciones.';
+      const bien = ordenCorrecto(trio, respuesta.ids);
+      return bien === null ? 'Hay que ordenar exactamente las tres canciones.' : { acierto: bien };
     }
     case 'decada':
-      if (prueba !== 'decada') return 'Esta prueba no se responde con una década.';
-      return { acierto: respuesta.decada === decadaDe(cancionActual.anio), indice: null };
+      if (prueba !== 'decada' || cancionActual === null) return 'Esta prueba no se responde con una década.';
+      return { acierto: respuesta.decada === decadaDe(cancionActual.anio) };
   }
 }
 
@@ -258,7 +260,7 @@ function responder(estado: Estado, respuesta: Respuesta): Paso {
   if (error) return error;
   const evaluacion = evaluar(estado, respuesta);
   if (typeof evaluacion === 'string') return evaluacion;
-  return evaluacion.acierto ? acertar(estado, evaluacion.indice) : fallar(estado);
+  return evaluacion.acierto ? acertar(estado) : fallar(estado);
 }
 
 function tiempoAgotado(estado: Estado): Paso {
@@ -267,18 +269,12 @@ function tiempoAgotado(estado: Estado): Paso {
   return `Acción no válida en la fase ${estado.fase}.`;
 }
 
-function acertar(estado: Estado, indice: number | null): Paso {
+function acertar(estado: Estado): Paso {
   const equipoId = equipoEnTurno(estado);
-  const { prueba, cancionActual } = estado;
-  if (equipoId === null || prueba === null || cancionActual === null) return 'No hay prueba en curso.';
-
-  let siguienteEstado = sumarPuntos(estado, equipoId, estado.config.pruebas[prueba].puntos, 'acierto');
-  if (prueba === 'cronologia') {
-    const linea = estado.lineas[equipoId] ?? [];
-    const nueva = indice === null ? insertarOrdenada(linea, cancionActual) : insertarEnHueco(linea, indice, cancionActual);
-    siguienteEstado = { ...siguienteEstado, lineas: { ...siguienteEstado.lineas, [equipoId]: nueva } };
-  }
-  return { ...siguienteEstado, fase: 'SOLUCION', resultado: 'acierto' };
+  const { prueba } = estado;
+  if (equipoId === null || prueba === null) return 'No hay prueba en curso.';
+  const conPuntos = sumarPuntos(estado, equipoId, estado.config.pruebas[prueba].puntos, 'acierto');
+  return { ...conPuntos, fase: 'SOLUCION', resultado: 'acierto' };
 }
 
 function fallar(estado: Estado): Paso {
@@ -304,7 +300,7 @@ function responderRobo(estado: Estado, respuesta: Respuesta): Paso {
   return cerrarRobo(estado, evaluacion.acierto);
 }
 
-/** Un solo intento. Si roba con éxito solo gana el punto: la canción no entra en ninguna línea. */
+/** Un solo intento: quien roba con éxito gana los puntos del robo. */
 function cerrarRobo(estado: Estado, acierto: boolean): Paso {
   if (estado.ladronId === null) return 'No hay ladrón.';
   const resultado: Resultado = acierto ? 'robo' : 'robo-fallido';
@@ -324,7 +320,7 @@ function siguiente(estado: Estado): Paso {
   const error = requiereFase(estado, 'SOLUCION');
   if (error) return error;
 
-  const limpio = { ...estado, prueba: null, cancionActual: null, ladronId: null, resultado: null };
+  const limpio = { ...estado, prueba: null, cancionActual: null, trio: [], ladronId: null, resultado: null };
   const turno = estado.turno + 1;
   if (turno < estado.ordenTurnos.length) return { ...limpio, fase: 'TURNO', turno };
   return terminar({ ...limpio, turno });

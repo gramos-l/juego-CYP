@@ -50,48 +50,63 @@ export function Marcador({ equipos, enTurno, jugadores }: { equipos: readonly Eq
   );
 }
 
-interface LineaProps {
-  canciones: readonly CancionPublica[];
-  /** Si se da, aparecen huecos pulsables entre canciones y `seleccion` marca el elegido. */
-  seleccion?: number | null;
-  alSeleccionar?: ((indice: number) => void) | undefined;
+interface ListaProps {
+  canciones: ReadonlyArray<{ id: string; titulo: string; artista: string; anio?: number }>;
 }
 
-/** Línea temporal del equipo. Los huecos se numeran desde 0 (antes de la primera canción). */
-export function LineaTemporal({ canciones, seleccion = null, alSeleccionar }: LineaProps) {
-  const hueco = (i: number) =>
-    alSeleccionar && (
-      <li key={`h${i}`}>
-        <button type="button" className="hueco" aria-pressed={seleccion === i} onClick={() => alSeleccionar(i)}>
-          {i === 0 ? 'Aquí, la más antigua' : i === canciones.length ? 'Aquí, la más reciente' : 'Aquí en medio'}
-        </button>
-      </li>
-    );
+/** Las canciones de la prueba de Cronología. Con `anio` (en la solución) se enseña el año de cada una. */
+export function ListaCanciones({ canciones }: ListaProps) {
   return (
-    <ol className="linea">
-      {hueco(0)}
+    <ol className="trio">
       {canciones.map((c, i) => (
-        <FragmentoCancion key={c.id} cancion={c}>
-          {hueco(i + 1)}
-        </FragmentoCancion>
+        <li key={c.id} className="cancion">
+          <span className="grande">{c.anio ?? i + 1}</span>
+          <span>
+            <b>{c.titulo}</b>
+            <br />
+            {c.artista}
+          </span>
+        </li>
       ))}
     </ol>
   );
 }
 
-function FragmentoCancion({ cancion, children }: { cancion: CancionPublica; children: React.ReactNode }) {
+interface OrdenarProps {
+  canciones: ReadonlyArray<{ id: string; titulo: string; artista: string }>;
+  /** Ids en el orden elegido ahora, de la más antigua a la más nueva. */
+  orden: readonly string[];
+  alMover: (desde: number, hasta: number) => void;
+  bloqueado: boolean;
+}
+
+/** Ordenar las tres canciones con los botones de subir y bajar (sin arrastrar: funciona bien con el dedo). */
+export function OrdenarCanciones({ canciones, orden, alMover, bloqueado }: OrdenarProps) {
+  const porId = new Map(canciones.map((c) => [c.id, c]));
   return (
-    <>
-      <li className="cancion">
-        <span className="grande">{cancion.anio}</span>
-        <span>
-          <b>{cancion.titulo}</b>
-          <br />
-          <small>{cancion.artista}</small>
-        </span>
-      </li>
-      {children}
-    </>
+    <div style={{ display: 'grid', gap: 6, width: '100%' }}>
+      <p className="nota" style={{ margin: 0, textAlign: 'left' }}>Arriba la más antigua, abajo la más nueva.</p>
+      <ol className="trio">
+        {orden.map((id, i) => {
+          const c = porId.get(id);
+          if (!c) return null;
+          return (
+            <li key={id} className="cancion ordenable">
+              <span className="grande">{i + 1}</span>
+              <span>
+                <b>{c.titulo}</b>
+                <br />
+                {c.artista}
+              </span>
+              <span className="flechas">
+                <button type="button" className="sec peque" disabled={bloqueado || i === 0} aria-label={`Subir ${c.titulo}`} onClick={() => alMover(i, i - 1)}>▲</button>
+                <button type="button" className="sec peque" disabled={bloqueado || i === orden.length - 1} aria-label={`Bajar ${c.titulo}`} onClick={() => alMover(i, i + 1)}>▼</button>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

@@ -165,15 +165,14 @@ describe('prioridad de canciones con enlace', () => {
   }
 
   it('con la opción activa salen antes las preferidas mientras queden', () => {
-    // 20 canciones, 12 preferidas: 6 se reparten al empezar, quedan al menos 6 para los primeros turnos.
+    // 20 canciones, 12 preferidas: en los primeros turnos solo deben salir preferidas.
     const canciones = lista(20, 12);
     const config = configCon({ rondas: 5, priorizarPreferidas: true }, 'artista');
     const r = crearPartida(equipos(2), canciones, config);
     if (!r.ok) throw new Error(r.error);
     const inicio = ok(r.partida, { tipo: 'empezar' }, azarConSemilla(4));
-    const enLineas = new Set(Object.values(inicio.estado.lineas).flat().map((c) => c.id));
-    const preferidasLibres = canciones.filter((c) => c.preferida && !enLineas.has(c.id)).length;
-    const salidas = turnos(config, canciones, Math.min(preferidasLibres, 6));
+    expect(inicio.estado.usadas).toEqual([]);
+    const salidas = turnos(config, canciones, 6);
     expect(salidas.length).toBeGreaterThan(0);
     expect(salidas.every((c) => c.preferida)).toBe(true);
   });
