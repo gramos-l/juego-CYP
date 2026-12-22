@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { entrar } from './ayudas';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { iniciarServidores, type Servidores } from '../servidor/app';
 import { Aplicacion } from '../servidor/aplicacion';
@@ -64,7 +65,7 @@ describe('fotos en el servidor', () => {
   beforeEach(async () => {
     raiz = mkdtempSync(join(tmpdir(), 'ruleta-fotos-'));
     app = Aplicacion.abrir(raiz, { csvInicial: CSV });
-    app.juego.sala.unirse(ID, 'Marta', 'e1');
+    entrar(app.juego.sala, ID, 'Marta', 'e1');
     srv = await iniciarServidores({
       aplicacion: app, ips: () => ['127.0.0.1'], puertoControl: 0, puertoJugadores: 0, direccionJugadores: '127.0.0.1',
       limites: { entradas: [1000, 1000], mensajes: [1000, 1000] },

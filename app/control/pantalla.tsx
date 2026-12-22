@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useRef, useState, type CSSProperties } from 'rea
 import { createRoot } from 'react-dom/client';
 import type { MensajePantalla } from '../../servidor/juego';
 import '../compartido/estilos.css';
+import { Belen, Guirnalda } from '../compartido/adornos';
 import { Avatares, Confeti, LineaTemporal, Marcador } from '../compartido/componentes';
 import { colorDeEquipo } from '../compartido/equipos';
 import { urlWs, useConexion } from '../compartido/conexion';
@@ -60,6 +61,7 @@ function App() {
   const [ajustes, setAjustes] = useState(leerAjustes);
   const [revelada, setRevelada] = useState(true);
   const [animarGiro, setAnimarGiro] = useState(false);
+  const revelado = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const fase = datos?.fase;
   const faseAntes = usePrevio(fase);
@@ -98,16 +100,18 @@ function App() {
       setAnimarGiro(true);
       setRevelada(false);
       sonidos.reproducir('giro');
-      const id = setTimeout(() => setRevelada(true), DURACION_GIRO_MS);
-      return () => clearTimeout(id);
+      // Va en una referencia: este efecto se repite al redibujar y su limpieza cancelaría el aviso.
+      clearTimeout(revelado.current);
+      revelado.current = setTimeout(() => setRevelada(true), DURACION_GIRO_MS);
+      return;
     }
+    clearTimeout(revelado.current);
     setAnimarGiro(false);
     setRevelada(true);
     if (fase === 'SOLUCION' && faseAntes !== undefined) {
       sonidos.reproducir(datos.resultado === 'acierto' || datos.resultado === 'robo' ? 'acierto' : 'fallo');
     }
     if (fase === 'FINAL' && faseAntes !== undefined) sonidos.reproducir('victoria');
-    return undefined;
   }, [fase, faseAntes, datos]);
 
   // Últimos 5 segundos y aviso de fin.
@@ -133,12 +137,13 @@ function App() {
   return (
     <div className="pantalla">
       <style>{CSS_PANTALLA}</style>
+      <div className="adorno">{datos.fase === 'INICIO' || datos.fase === 'FINAL' ? <Belen /> : <Guirnalda />}</div>
 
       <header className="cabecera">
         <h1 className="grande" style={{ fontSize: '1.5em' }}>La ruleta de Carmencita y Pepe</h1>
         <div className="fila">
           {datos.fase !== 'INICIO' && datos.fase !== 'FINAL' && <span className="etiqueta">Ronda {datos.ronda} de {datos.totalRondas}</span>}
-          {!conectado && <span className="etiqueta" style={{ background: '#cf2424', color: '#fff' }} role="status">Sin conexión</span>}
+          {!conectado && <span className="etiqueta" style={{ background: '#b3202a', color: '#fff' }} role="status">Sin conexión</span>}
           {!sonando && <button className="peque" onClick={activarSonido}>Activar sonido</button>}
           {sonando && ajustes.silencio && <span className="etiqueta">Sonido apagado (M)</span>}
         </div>
@@ -171,7 +176,7 @@ function App() {
           <div className="prueba" style={{ background: info.color, color: info.tinta }}>
             <div className="fila" style={{ justifyContent: 'space-between', width: '100%' }}>
               <h2 className="grande" style={{ fontSize: '2.6em' }}><span aria-hidden="true">{info.icono}</span> {info.nombre}</h2>
-              <span className="etiqueta" style={{ background: '#fff', color: '#17130f' }}>
+              <span className="etiqueta" style={{ background: '#fff8e8', color: '#1d1712', boxShadow: 'inset 0 0 0 2px #1d1712' }}>
                 {datos.fase === 'ROBANDO' ? `Roba ${ladron?.nombre}` : `Responde ${enTurno?.nombre}`}
               </span>
             </div>
@@ -190,7 +195,7 @@ function App() {
         {datos.fase === 'ROBO' && (
           <div className="centro" style={{ display: 'grid', gap: '0.5em' }}>
             <h2 className="grande" style={{ fontSize: '3.6em' }}>{enTurno?.nombre} ha fallado</h2>
-            <p className="grande" style={{ fontSize: '4.6em', color: '#cf2424' }}>¿Quién roba?</p>
+            <p className="grande" style={{ fontSize: '4.6em', color: '#ffd968' }}>¿Quién roba?</p>
             <p style={{ fontSize: '1.5em' }}>Pulsad «Robar» en el móvil. Vale {datos.config.puntosRobo} {datos.config.puntosRobo === 1 ? 'punto' : 'puntos'}.</p>
           </div>
         )}
@@ -212,19 +217,23 @@ function App() {
 
 function Entrada({ datos, direccion }: { datos: MensajePantalla; direccion: string | null }) {
   const total = datos.jugadores.length;
+  const dentro = datos.jugadores.filter((j) => j.conMovil).length;
   return (
     <div className="entrada">
       <div className="centro" style={{ display: 'grid', gap: '0.4em', justifyItems: 'center' }}>
-        <h2 className="grande" style={{ fontSize: '2.6em' }}>Entra con el móvil</h2>
-        <img src={`/api/control/qr.svg?c=${datos.codigo}&d=${encodeURIComponent(direccion ?? '')}`} alt={`Código QR para entrar a la partida. Dirección ${direccion ?? ''}, código ${datos.codigo}`} style={{ width: '17em', height: '17em', background: '#fff', borderRadius: '0.6em', padding: '0.4em' }} />
-        <p style={{ fontSize: '1.3em', margin: 0 }}>o escribe en el navegador</p>
-        <p className="grande" style={{ fontSize: '1.7em', margin: 0 }}>{direccion ? direccion.replace('http://', '') : 'Sin red: conecta el Mac a la wifi'}</p>
-        <p style={{ fontSize: '1.3em', margin: 0 }}>Código de la sala</p>
-        <p className="grande" style={{ fontSize: '3.4em', letterSpacing: '0.15em', background: '#17130f', color: '#ffcb2e', borderRadius: '0.2em', padding: '0 0.35em' }}>{datos.codigo}</p>
+        <h2 className="grande" style={{ fontSize: '2.4em' }}>Escanea y elige quién eres</h2>
+        <img src={`/api/control/qr.svg?c=${datos.codigo}&d=${encodeURIComponent(direccion ?? '')}`} alt={`Código QR para entrar a la partida. Dirección ${direccion ?? ''}, código ${datos.codigo}`} style={{ width: '11.5em', height: '11.5em', background: '#fff', borderRadius: '0.6em', padding: '0.4em' }} />
+        <p style={{ fontSize: '1.2em', margin: 0 }}>
+          o abre <b>{direccion ? direccion.replace('http://', '') : 'Sin red: conecta el Mac a la wifi'}</b>
+        </p>
+        <p className="fila centro" style={{ fontSize: '1.2em', margin: 0 }}>
+          Código de la sala
+          <b style={{ fontSize: '1.7em', letterSpacing: '0.12em', background: '#fff8e8', color: '#b3202a', borderRadius: '0.25em', padding: '0 0.35em' }}>{datos.codigo}</b>
+        </p>
         {!datos.entradaAbierta && <p className="aviso">La entrada está cerrada.</p>}
       </div>
       <div style={{ display: 'grid', gap: '0.5em', alignContent: 'start' }}>
-        <h2 className="grande" style={{ fontSize: '2em' }}>{total === 0 ? 'Todavía no ha entrado nadie' : `Ya están dentro: ${total}`}</h2>
+        <h2 className="grande" style={{ fontSize: '2em' }}>{dentro === 0 ? 'Todavía no ha entrado nadie' : `Han entrado ${dentro} de ${total}`}</h2>
         {datos.equipos.map((e) => {
           const estilo: Estilo = { '--t': colorDeEquipo(e.id).fondo };
           const gente = datos.jugadores.filter((j) => j.equipoId === e.id);
@@ -238,6 +247,9 @@ function Entrada({ datos, direccion }: { datos: MensajePantalla; direccion: stri
             </div>
           );
         })}
+        {datos.jugadores.some((j) => j.equipoId === '') && (
+          <p style={{ margin: 0, maxWidth: 'none' }}><b>Sin equipo todavía:</b> {datos.jugadores.filter((j) => j.equipoId === '').map((j) => j.nombre).join(', ')}</p>
+        )}
       </div>
     </div>
   );
@@ -256,10 +268,10 @@ function Solucion({ datos }: { datos: MensajePantalla }) {
   };
   return (
     <div className="centro" style={{ display: 'grid', gap: '0.4em', justifyItems: 'center' }}>
-      <p className="grande" style={{ fontSize: '3.4em', color: bien ? '#0f7a4a' : '#cf2424' }}>{bien ? '✔ ' : '✘ '}{datos.resultado ? textos[datos.resultado] : ''}</p>
+      <p className="grande" style={{ fontSize: '3.4em', color: bien ? '#ffd968' : '#ffb3b3' }}>{bien ? '✔ ' : '✘ '}{datos.resultado ? textos[datos.resultado] : ''}</p>
       {datos.solucion && (
         <div className="disco-solucion">
-          <p className="grande" style={{ fontSize: '5em' }}>{datos.solucion.anio}</p>
+          <p className="reloj" style={{ fontSize: '5em' }}>{datos.solucion.anio}</p>
           <p className="grande" style={{ fontSize: '2.6em' }}>{datos.solucion.titulo}</p>
           <p style={{ fontSize: '1.8em', margin: 0 }}>{datos.solucion.artista}</p>
         </div>
@@ -293,20 +305,23 @@ function Final({ datos }: { datos: MensajePantalla }) {
 }
 
 const CSS_PANTALLA = `
-  .pantalla { min-height: 100vh; font-size: clamp(16px, 1.6vw, 34px); padding: 0.8em 1.2em; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20em); grid-template-rows: auto 1fr; gap: 0.8em; }
+  .pantalla { min-height: 100vh; font-size: clamp(16px, 1.6vw, 34px); padding: 0.8em 1.2em; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20em); grid-template-rows: auto auto 1fr; gap: 0.8em; }
+  .pantalla > .adorno { grid-column: 1 / -1; margin: -0.8em -1.2em 0; }
+  .pantalla > .adorno .belen { height: 7.5em; }
   .pantalla > .cabecera { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 1em; }
   .pantalla > .escena { position: relative; display: grid; align-content: center; justify-items: center; min-height: 0; grid-column: 1; }
   .pantalla > .lateral { grid-column: 2; align-self: start; }
   .pantalla:not(:has(.lateral)) { grid-template-columns: minmax(0, 1fr); }
-  .etiqueta { background: #17130f; color: #fff; border-radius: 99px; padding: 0.15em 0.8em; font-weight: 800; }
+  .etiqueta { background: var(--red); color: #fff; border-radius: 99px; padding: 0.15em 0.8em; font-weight: 800; }
   .giro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5em; align-items: center; width: 100%; }
   .giro .ruleta { width: min(100%, 24em); justify-self: center; }
-  .entrada { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; align-items: center; width: 100%; }
+  .entrada { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2em; align-items: start; width: 100%; }
+  .entrada .eq { padding: 0.35em 0.7em; }
   .prueba { width: 100%; border-radius: 0.8em; padding: 0.8em 1.2em; display: grid; gap: 0.4em; justify-items: center; text-align: center; }
-  .prueba .reloj.urgente { color: #fff; background: #cf2424; border-radius: 0.2em; padding: 0 0.3em; }
-  .disco-solucion { background: #17130f; color: #fff8e4; border-radius: 1em; padding: 0.6em 1.4em; border: 0.12em solid #ffcb2e; max-width: 90%; }
+  .prueba .reloj.urgente { color: #fff; background: #b3202a; border-radius: 0.2em; padding: 0 0.3em; }
+  .disco-solucion { background: #fff8e8; color: #1d1712; border-radius: 1em; padding: 0.6em 1.4em; border: 0.12em solid #e9b949; max-width: 90%; }
   .disco-solucion p { margin: 0; max-width: none; }
-  .velo { position: absolute; inset: 0; background: #17130fcc; display: grid; place-items: center; color: #ffcb2e; font-size: 6em; border-radius: 0.5em; z-index: 10; }
+  .velo { position: absolute; inset: 0; background: #08261ce0; display: grid; place-items: center; color: #ffd968; font-size: 6em; border-radius: 0.5em; z-index: 10; }
   .pantalla .eq .grande { font-size: 1.6em; }
 `;
 

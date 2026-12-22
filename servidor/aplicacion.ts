@@ -135,7 +135,9 @@ export class Aplicacion {
     await crearCopia(this.db, this.rutas.copias, 'inicio-partida');
     const creada = this.crearSesion(limpios, config);
     if (!creada.ok) return creada;
+    const anterior = this._juego.sala;
     this._juego = this.crearJuego(creada.sesion);
+    this._juego.sala.copiarDe(anterior);
     this.alCambiarJuego();
     return { ok: true };
   }

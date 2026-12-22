@@ -72,11 +72,11 @@
     base.reloj = reloj(e);
     if (CLIENTE === 'pantalla') {
       base.codigo = 'G7C4'; base.entradaAbierta = true;
-      base.jugadores = JUGADORES.map(function (j) { return { nombre: j.nombre, equipoId: j.equipoId, fotoUrl: null }; });
+      base.jugadores = JUGADORES.map(function (j) { return { nombre: j.nombre, equipoId: j.equipoId, conMovil: j.conMovil, fotoUrl: null }; });
     } else if (CLIENTE === 'jugador') {
-      base.jugadores = JUGADORES.map(function (j) { return { nombre: j.nombre, equipoId: j.equipoId, fotoUrl: null }; });
+      base.jugadores = JUGADORES.map(function (j) { return { nombre: j.nombre, equipoId: j.equipoId, conMovil: j.conMovil, fotoUrl: null }; });
       base.miEquipoId = 'e1'; base.esMiTurno = true; base.puedeRobar = e.fase === 'ROBO' && false;
-      base.puedeProponerBoda = e.fase === 'FINAL'; base.miCancionBoda = null; base.miFotoUrl = null;
+      base.puedeProponerBoda = e.fase === 'FINAL'; base.miCancionBoda = null; base.miFotoUrl = null; base.miNombre = 'Marta';
     } else {
       base.codigo = 'G7C4'; base.entradaAbierta = true; base.jugadores = JUGADORES;
       base.cancionOculta = e.cancion && e.fase !== 'TURNO' && e.fase !== 'INICIO' ? CANCIONES[e.cancion] : null;
@@ -142,7 +142,7 @@
     if (/\/api\/control\/copias/.test(u)) return JSON_OK({ ok: true, copias: [{ nombre: 'ruleta-2026-06-12T20-01-33-inicio-partida.sqlite' }, { nombre: 'ruleta-2026-06-12T18-40-02-manual.sqlite' }] });
     if (/\/api\/control\/musica\/audio/.test(u)) return Promise.resolve(new Response('', { status: 404 }));
     if (/\/api\/control\/musica/.test(u)) return JSON_OK({ ok: true, carpeta: '~/Library/Application Support/La Ruleta/musica', archivos: 0, conAudio: 0 });
-    if (/\/api\/sala/.test(u)) return JSON_OK({ ok: true, entradaAbierta: true, maxPorEquipo: 10, equipos: EQUIPOS.map(function (q) { return { id: q.id, nombre: q.nombre, personas: 2 }; }) });
+    if (/\/api\/sala/.test(u)) return JSON_OK({ ok: true, entradaAbierta: true, personas: JUGADORES.map(function (j, i) { return { id: j.publico, nombre: j.nombre, ocupada: i === 1 || i === 3 }; }) });
     if (/\/api\/(unirse|foto)/.test(u)) return JSON_OK({ ok: true, nuevo: true });
     return fetchReal ? fetchReal(url, init) : Promise.reject(new Error('sin red en la maqueta'));
   };

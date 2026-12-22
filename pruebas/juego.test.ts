@@ -7,7 +7,7 @@ import { CONFIG_POR_DEFECTO, decadaDe, equipoEnTurno, huecoCorrecto, marcador, t
 import { abrirBd } from '../servidor/bd';
 import { Juego, type Intento } from '../servidor/juego';
 import { Sesion } from '../servidor/sesion';
-import { canciones, configCon, equipos } from './ayudas';
+import { canciones, configCon, entrar, equipos } from './ayudas';
 
 let carpeta: string;
 let ruta: string;
@@ -36,7 +36,7 @@ function montar(config: Config = CONFIG_POR_DEFECTO) {
   const r = Sesion.nueva(db, equipos(3), canciones(60), config, { semilla: () => ++n, codigo: () => 'ABCD' });
   if (!r.ok) throw new Error(r.error);
   const juego = new Juego({ db, sesion: r.sesion, ahora });
-  for (const [i, e] of ['e1', 'e2', 'e3'].entries()) juego.sala.unirse(`movil-000${i + 1}`, `Jugador ${i + 1}`, e);
+  for (const [i, e] of ['e1', 'e2', 'e3'].entries()) entrar(juego.sala, `movil-000${i + 1}`, `Jugador ${i + 1}`, e);
   const control = (accion: Parameters<Juego['desdeControl']>[1]) => {
     const s = juego.desdeControl(idx(), accion);
     if (!s.ok) throw new Error(`${accion.tipo}: ${s.error}`);
@@ -232,9 +232,9 @@ describe('mensajes y avisos', () => {
     const { juego } = montar();
     for (const m of [juego.mensajePantalla(), juego.mensajeJugador(M.e1)!]) {
       expect(m.jugadores).toEqual([
-        { nombre: 'Jugador 1', equipoId: 'e1', fotoUrl: null },
-        { nombre: 'Jugador 2', equipoId: 'e2', fotoUrl: null },
-        { nombre: 'Jugador 3', equipoId: 'e3', fotoUrl: null },
+        { nombre: 'Jugador 1', equipoId: 'e1', conMovil: true, fotoUrl: null },
+        { nombre: 'Jugador 2', equipoId: 'e2', conMovil: true, fotoUrl: null },
+        { nombre: 'Jugador 3', equipoId: 'e3', conMovil: true, fotoUrl: null },
       ]);
       const texto = JSON.stringify(m);
       for (const privado of Object.values(M)) expect(texto).not.toContain(privado);
@@ -251,7 +251,7 @@ describe('mensajes y avisos', () => {
     let avisos = 0;
     const baja = juego.suscribir(() => avisos++);
     control({ tipo: 'girar' });
-    juego.cambiarSala((s) => s.unirse('movil-0004', 'Nuevo', 'e1'));
+    juego.cambiarSala((s) => entrar(s, 'movil-0004', 'Nuevo', 'e1'));
     juego.sumarTiempo();
     expect(avisos).toBe(3);
     baja();

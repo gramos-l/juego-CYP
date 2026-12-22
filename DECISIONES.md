@@ -28,6 +28,19 @@ Cosas que se eligieron por sencillez y son fáciles de cambiar.
 - Tras recuperar una prueba en curso, el reloj queda en pausa con su tiempo completo y el DJ lo reanuda.
 - Cada acción lleva un id: un reintento se confirma sin revalidar la fase.
 
+## Jugadores
+- La lista la hace el DJ y el móvil elige quién es de entre los nombres libres. `/api/unirse` recibe el identificador público de la persona, nunca un nombre.
+- Sin tabla nueva: una persona de la lista es una fila de `jugadores` con `con_movil = 0`. Al elegirla, su `id` pasa a ser el identificador privado del móvil; al liberarla, vuelve a uno aleatorio.
+- «Sin equipo» es `equipo_id = ''`. Quien no tiene equipo ve la partida, pero el servidor rechaza sus acciones.
+- No se admiten dos nombres iguales (sin contar tildes ni mayúsculas), porque en la lista no se distinguirían.
+- Al empezar otra partida se copian nombres, fotos y equipo si sigue existiendo. Los móviles vuelven a elegir porque cambia el código.
+
+## Aspecto
+- Navidad cristiana: belén en la entrada y en el final, guirnalda en el resto y corona de abeto en la ruleta.
+- Verde y granate de base, crema para leer y dorado solo para estrellas, puntos y equipo en turno.
+- Dibujos propios en SVG (`app/compartido/*.svg`), sin imágenes de terceros.
+- Títulos en Berkshire Swash. Las cifras van en Figtree: el 0 de Berkshire parece una «o».
+
 ## Dependencias
 - Ejecución: `fastify`, `@fastify/websocket` (incluye `ws`).
 - Solo desarrollo: `typescript`, `vitest`, `@types/node`, `ws` y `@types/ws` (las pruebas necesitan un cliente WebSocket que permita fijar `Origin`).

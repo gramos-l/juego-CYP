@@ -5,7 +5,7 @@ import { equipoEnTurno, type Accion, type Partida, type Respuesta } from '../jue
 import { limpiarJpeg } from './imagen';
 import { Boda, type CancionBoda } from './boda';
 import * as reloj from './reloj';
-import { Sala, type Jugador } from './sala';
+import { SIN_EQUIPO, Sala, type Jugador } from './sala';
 import { Sesion } from './sesion';
 import { vistaControl, vistaJugador, vistaPantalla, type VistaControl, type VistaJugador, type VistaPublica } from './vistas';
 
@@ -33,7 +33,9 @@ export interface RelojPublico {
 /** Lo que se ve de cada persona. El identificador del móvil es privado: nunca sale aquí. */
 export interface JugadorPublico {
   nombre: string;
+  /** Vacío si aún no tiene equipo. */
   equipoId: string;
+  conMovil: boolean;
   /** Dirección de su foto, o null si no ha puesto ninguna. Lleva un identificador público, nunca el del móvil. */
   fotoUrl: string | null;
 }
@@ -51,6 +53,7 @@ export type MensajeJugador = VistaJugador & {
   puedeProponerBoda: boolean;
   miCancionBoda: { titulo: string; artista: string } | null;
   miFotoUrl: string | null;
+  miNombre: string;
 };
 export type MensajeControl = VistaControl & {
   reloj: RelojPublico;
@@ -108,7 +111,7 @@ export class Juego {
   }
 
   private jugadoresPublicos(): JugadorPublico[] {
-    return this.sala.listar().map((j) => ({ nombre: j.nombre, equipoId: j.equipoId, fotoUrl: urlDeFoto(j.publico, j.foto) }));
+    return this.sala.listar().map((j) => ({ nombre: j.nombre, equipoId: j.equipoId, conMovil: j.conMovil, fotoUrl: urlDeFoto(j.publico, j.foto) }));
   }
 
   mensajePantalla(): MensajePantalla {
@@ -131,6 +134,7 @@ export class Juego {
       reloj: this.relojPublico(),
       jugadores: this.jugadoresPublicos(),
       puedeProponerBoda: this.puedeProponerBoda(jugador.equipoId),
+      miNombre: jugador.nombre,
       miFotoUrl: urlDeFoto(jugador.publico, jugador.foto),
       miCancionBoda: propia ? { titulo: propia.titulo, artista: propia.artista } : null,
     };
@@ -191,6 +195,7 @@ export class Juego {
     // Un reintento de algo que ya contó (wifi perdida tras pulsar) se confirma sin volver a validar:
     // la fase ya ha avanzado y daría un error engañoso.
     if (this.sesion.haVisto(`j:${jugadorId}:${idAccion}`)) return { ok: true, duplicada: true };
+    if (jugador.equipoId === SIN_EQUIPO) return { ok: false, error: 'Todavía no tienes equipo. Pídeselo al DJ.' };
     const estado = this.partida.estado;
     const ahora = this.ahora();
 

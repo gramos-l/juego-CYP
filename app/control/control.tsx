@@ -2,6 +2,7 @@ import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { MensajeControl } from '../../servidor/juego';
 import '../compartido/estilos.css';
+import { Guirnalda } from '../compartido/adornos';
 import { urlWs, useConexion } from '../compartido/conexion';
 import { useCuenta } from '../compartido/tiempo';
 import { deshacer, obtener } from './api';
@@ -15,7 +16,7 @@ type Pestana = 'partida' | 'equipos' | 'canciones' | 'boda' | 'ajustes';
 
 const PESTANAS: Array<[Pestana, string]> = [
   ['partida', 'Partida'],
-  ['equipos', 'Equipos'],
+  ['equipos', 'Jugadores'],
   ['canciones', 'Canciones'],
   ['boda', 'Boda'],
   ['ajustes', 'Ajustes'],
@@ -68,6 +69,8 @@ function App() {
   if (!datos) return <main style={{ padding: 24 }}><p role="status">{conectado ? 'Cargando…' : 'Conectando con el servidor…'}</p></main>;
 
   return (
+    <>
+    <Guirnalda />
     <div style={{ maxWidth: 1280, margin: '0 auto', padding: '10px 16px 24px' }}>
       <header className="fila" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
         <h1>La ruleta de Carmencita y Pepe · Control</h1>
@@ -102,12 +105,13 @@ function App() {
         <Ajustes datos={datos} red={red} avisar={avisar} mostrarSiempre={mostrarSiempre} alCambiarMostrarSiempre={cambiarMostrar} alEmpezar={() => setPestana('partida')} />
       )}
     </div>
+    </>
   );
 }
 
 const estilo = document.createElement('style');
 estilo.textContent = `.boton-enlace{min-height:44px;padding:6px 14px;border-radius:99px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);font-weight:800;text-decoration:none;display:inline-flex;align-items:center;font-size:15px}
-nav button[aria-current=page]{background:var(--ink);color:#fff}`;
+nav button[aria-current=page]{background:var(--red);color:#fff;box-shadow:inset 0 0 0 2px var(--card)}`;
 document.head.appendChild(estilo);
 
 createRoot(document.getElementById('raiz')!).render(<StrictMode><App /></StrictMode>);

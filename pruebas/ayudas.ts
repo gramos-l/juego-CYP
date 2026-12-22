@@ -1,3 +1,4 @@
+import type { Sala } from '../servidor/sala';
 import {
   CONFIG_POR_DEFECTO,
   aplicar,
@@ -48,4 +49,12 @@ export function partidaEmpezada(opciones: { equipos?: number; canciones?: number
 export function enPrueba(opciones: Parameters<typeof partidaEmpezada>[0] = {}): Partida {
   const azar = azarConSemilla(opciones.semilla ?? 1);
   return ok(ok(partidaEmpezada(opciones), { tipo: 'girar' }, azar), { tipo: 'empezarPrueba' });
+}
+
+/** Un invitado de principio a fin: el DJ lo apunta en la lista y su móvil elige ese nombre. */
+export function entrar(sala: Sala, movilId: string, nombre: string, equipoId = ''): ReturnType<Sala['elegir']> {
+  const persona = sala.listar().find((j) => j.nombre === nombre);
+  if (persona || sala.obtener(movilId)) return sala.elegir(movilId, persona?.publico);
+  const alta = sala.anadir(nombre, equipoId);
+  return alta.ok ? sala.elegir(movilId, alta.jugador.publico) : alta;
 }

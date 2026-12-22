@@ -59,6 +59,9 @@ type OpcionesInternas = Omit<OpcionesServidores, 'obtenerJuego' | 'red'> & { obt
 const CIERRE_CODIGO_ANTIGUO = 4410;
 const CIERRE_NO_AUTORIZADO = 4403;
 
+/** Un equipo, o texto vacío para «sin equipo». Que exista lo comprueba la sala. */
+const esEquipo = (x: unknown): x is string => typeof x === 'string' && x.length <= 64;
+
 type Respuesta = { ok: true } | { ok: false; error: string };
 
 function responder(reply: FastifyReply, r: Respuesta, errorHttp = 400) {
@@ -206,12 +209,8 @@ async function crearAppJugadores(
     return {
       ok: true,
       entradaAbierta: juego.sala.entradaAbierta(),
-      maxPorEquipo: MAX_JUGADORES_POR_EQUIPO,
-      equipos: juego.partida.estado.equipos.map((e) => ({
-        id: e.id,
-        nombre: e.nombre,
-        personas: jugadores.filter((j) => j.equipoId === e.id).length,
-      })),
+      // Solo el identificador público: el del móvil de cada uno es privado.
+      personas: jugadores.map((j) => ({ id: j.publico, nombre: j.nombre, ocupada: j.conMovil })),
     };
   });
 
@@ -219,15 +218,28 @@ async function crearAppJugadores(
     if (!entradas.permitir(req.ip)) return reply.code(429).send({ ok: false, error: 'Demasiado rápido.' });
     if (bloqueadaPorCodigo(req.ip)) return reply.code(429).send({ ok: false, error: 'Demasiados intentos.' });
     const cuerpo = req.body;
-    if (!esObjeto(cuerpo) || !esTexto(cuerpo.jugadorId, 64) || !esTexto(cuerpo.equipoId, 64) || typeof cuerpo.nombre !== 'string') {
+    if (!esObjeto(cuerpo) || !esTexto(cuerpo.jugadorId, 64) || !esTexto(cuerpo.persona, 64)) {
       return reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
     }
     if (!codigoOk(req, cuerpo.codigo)) return reply.code(403).send({ ok: false, error: 'Código incorrecto.' });
 
     const juego = opciones.obtenerJuego();
-    const r = juego.cambiarSala((sala) => sala.unirse(cuerpo.jugadorId as string, cuerpo.nombre, cuerpo.equipoId as string));
+    const r = juego.cambiarSala((sala) => sala.elegir(cuerpo.jugadorId as string, cuerpo.persona));
     if (!r.ok) return reply.code(409).send(r);
     return { ok: true, nuevo: r.nuevo, jugador: r.jugador };
+  });
+
+  /** «No soy yo»: el móvil suelta su nombre para elegir otro. */
+  app.post('/api/soltar', async (req, reply) => {
+    if (!entradas.permitir(req.ip)) return reply.code(429).send({ ok: false, error: 'Demasiado rápido.' });
+    if (bloqueadaPorCodigo(req.ip)) return reply.code(429).send({ ok: false, error: 'Demasiados intentos.' });
+    const cuerpo = req.body;
+    if (!esObjeto(cuerpo) || !esTexto(cuerpo.jugadorId, 64)) return reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
+    if (!codigoOk(req, cuerpo.codigo)) return reply.code(403).send({ ok: false, error: 'Código incorrecto.' });
+    const juego = opciones.obtenerJuego();
+    const id = cuerpo.jugadorId;
+    if (!juego.sala.entradaAbierta()) return reply.code(409).send({ ok: false, error: 'La entrada está cerrada. Pídeselo al DJ.' });
+    return responder(reply, juego.cambiarSala((s) => s.liberar(id)) ? { ok: true } : { ok: false, error: 'No estás en esta partida.' });
   });
 
   app.get('/ws/jugador', { websocket: true }, (socket, req) => {
@@ -362,12 +374,26 @@ async function crearAppControl(
     return { ok: true };
   });
   app.post('/api/control/sala/anadir', async (req, reply) => {
-    if (!esObjeto(req.body) || !esTexto(req.body.equipoId, 64)) return reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
-    const { nombre, equipoId } = req.body;
-    return responder(reply, juego().cambiarSala((s) => s.anadirSinMovil(nombre, equipoId as string)));
+    if (!esObjeto(req.body) || !esEquipo(req.body.equipoId ?? '')) return reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
+    const { nombre, equipoId } = req.body as { nombre: unknown; equipoId?: string };
+    return responder(reply, juego().cambiarSala((s) => s.anadir(nombre, equipoId)));
+  });
+  app.post('/api/control/sala/anadir-varios', async (req, reply) => {
+    if (!esObjeto(req.body) || !esTexto(req.body.texto, 6000)) return reply.code(400).send({ ok: false, error: 'Escribe al menos un nombre.' });
+    const texto = req.body.texto;
+    return { ok: true, ...juego().cambiarSala((s) => s.anadirVarios(texto)) };
+  });
+  app.post('/api/control/sala/liberar', async (req, reply) => {
+    if (!esObjeto(req.body) || !esTexto(req.body.jugadorId, 64)) return reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
+    const jugadorId = req.body.jugadorId;
+    return responder(reply, juego().cambiarSala((s) => s.liberar(jugadorId)) ? { ok: true } : { ok: false, error: 'Esa persona no existe.' });
+  });
+  app.post('/api/control/sala/deshacer-equipos', async () => {
+    juego().cambiarSala((s) => s.deshacerEquipos());
+    return { ok: true };
   });
   app.post('/api/control/sala/cambiar', async (req, reply) => {
-    if (!esObjeto(req.body) || !esTexto(req.body.jugadorId, 64) || !esTexto(req.body.equipoId, 64)) {
+    if (!esObjeto(req.body) || !esTexto(req.body.jugadorId, 64) || !esEquipo(req.body.equipoId)) {
       return reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
     }
     const { jugadorId, equipoId } = req.body as { jugadorId: string; equipoId: string };
@@ -384,7 +410,11 @@ async function crearAppControl(
     const quitado = juego().cambiarSala((s) => s.quitar(jugadorId));
     return responder(reply, quitado ? { ok: true } : { ok: false, error: 'Esa persona no existe.' });
   });
-  app.post('/api/control/sala/repartir', async () => {
+  app.post('/api/control/sala/repartir', async (_req, reply) => {
+    const { equipos } = juego().partida.estado;
+    if (juego().sala.listar().length > equipos.length * MAX_JUGADORES_POR_EQUIPO) {
+      return reply.code(409).send({ ok: false, error: `No caben: como máximo ${MAX_JUGADORES_POR_EQUIPO} por equipo. Pon más equipos en Ajustes.` });
+    }
     juego().cambiarSala((s) => s.repartirAlAzar(azarConSemilla(Math.floor(Math.random() * 0x1_0000_0000))));
     return { ok: true };
   });
@@ -570,7 +600,7 @@ export async function iniciarServidores(entrada: OpcionesServidores): Promise<Se
     for (const [socket, id] of moviles) {
       const mensaje = juego.mensajeJugador(id);
       if (mensaje) enviar(socket, { tipo: 'estado', datos: mensaje });
-      else socket.close(CIERRE_NO_AUTORIZADO, 'Ya no estás en la partida'); // el DJ lo quitó
+      else socket.close(CIERRE_NO_AUTORIZADO, 'Ya no estás en la partida'); // el DJ lo quitó o soltó su móvil
     }
   };
 

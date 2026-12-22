@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Prueba } from '../../juego';
+import { EstrellaAguja } from './adornos';
+import corona from './corona.svg';
 import { INFO_PRUEBA } from './pruebas';
 
 export const DURACION_GIRO_MS = 3600;
@@ -50,8 +52,8 @@ export function Ruleta({ pruebas, objetivo, animar }: Props) {
   const ancho = 360 / pruebas.length;
   return (
     <div className="ruleta">
-      <div className="aguja" aria-hidden="true" />
-      <svg viewBox="0 0 400 400" role="img" aria-label={`Ruleta de pruebas: ${pruebas.map((p) => INFO_PRUEBA[p].nombre).join(', ')}`}>
+      <EstrellaAguja />
+      <svg className="rueda" viewBox="0 0 400 400" role="img" aria-label={`Ruleta de pruebas: ${pruebas.map((p) => INFO_PRUEBA[p].nombre).join(', ')}`}>
         <g
           className="disco"
           style={{
@@ -59,10 +61,7 @@ export function Ruleta({ pruebas, objetivo, animar }: Props) {
             transition: giro.animado ? `transform ${DURACION_GIRO_MS}ms cubic-bezier(.12,.7,.1,1)` : 'none',
           }}
         >
-          <circle cx="200" cy="200" r="198" fill="#17130f" />
-          {[192, 186, 180].map((r) => (
-            <circle key={r} cx="200" cy="200" r={r} fill="none" stroke="#4a423a" />
-          ))}
+          <image href={corona} x="-12" y="-12" width="424" height="424" />
           {pruebas.map((p, i) => {
             const info = INFO_PRUEBA[p];
             return (
@@ -71,7 +70,7 @@ export function Ruleta({ pruebas, objetivo, animar }: Props) {
                   <path
                     d={`M200 200L${punto(174, i * ancho)}A174 174 0 ${ancho > 180 ? 1 : 0} 1 ${punto(174, (i + 1) * ancho)}Z`}
                     fill={info.color}
-                    stroke="#17130f"
+                    stroke="#fff8e8"
                     strokeWidth="3"
                   />
                 ) : (
@@ -82,8 +81,8 @@ export function Ruleta({ pruebas, objetivo, animar }: Props) {
                   x="314"
                   y="208"
                   textAnchor="middle"
-                  fontFamily="'Lilita One', sans-serif"
-                  fontSize="23"
+                  fontFamily="'Berkshire Swash', sans-serif"
+                  fontSize="19"
                   fill={info.tinta}
                 >
                   {info.icono} {info.corto}
@@ -91,8 +90,8 @@ export function Ruleta({ pruebas, objetivo, animar }: Props) {
               </g>
             );
           })}
-          <circle cx="200" cy="200" r="34" fill="#fff8e4" stroke="#17130f" strokeWidth="3" />
-          <circle cx="200" cy="200" r="6" fill="#17130f" />
+          <circle cx="200" cy="200" r="34" fill="#fff8e8" stroke="#b3202a" strokeWidth="5" />
+          <circle cx="200" cy="200" r="6" fill="#b3202a" />
         </g>
       </svg>
     </div>

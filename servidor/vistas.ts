@@ -55,6 +55,7 @@ export interface VistaPublica {
 }
 
 export interface VistaJugador extends VistaPublica {
+  /** Vacío si el DJ aún no le ha puesto equipo. */
   miEquipoId: string;
   esMiTurno: boolean;
   /** Puede pulsar "Robar": hay robo abierto y no es su equipo. */
@@ -98,8 +99,8 @@ export function vistaJugador(estado: Estado, miEquipoId: string): VistaJugador {
   return {
     ...base,
     miEquipoId,
-    esMiTurno: base.equipoEnTurnoId === miEquipoId,
-    puedeRobar: estado.fase === 'ROBO' && base.equipoEnTurnoId !== miEquipoId,
+    esMiTurno: miEquipoId !== '' && base.equipoEnTurnoId === miEquipoId,
+    puedeRobar: miEquipoId !== '' && estado.fase === 'ROBO' && base.equipoEnTurnoId !== miEquipoId,
   };
 }
 

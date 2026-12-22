@@ -8,7 +8,7 @@ import { MIGRACIONES, VERSION_ESQUEMA, abrirBd, versionDe } from '../servidor/bd
 import { abrirBdConCopias, listarCopias } from '../servidor/copias';
 import { MAX_JUGADORES_POR_EQUIPO, Sala, limpiarNombre } from '../servidor/sala';
 import { Sesion, codigoAleatorio } from '../servidor/sesion';
-import { canciones, equipos } from './ayudas';
+import { canciones, entrar, equipos } from './ayudas';
 
 let carpeta: string;
 const abiertas: DatabaseSync[] = [];
@@ -34,39 +34,53 @@ function nuevaSala(numEquipos = 4, codigo = 'ABCD') {
 describe('entrada de jugadores', () => {
   it('un móvil entra con nombre y equipo y aparece en la lista', () => {
     const { sala } = nuevaSala();
-    const r = sala.unirse(id(1), 'Lucía', 'e2');
+    const r = entrar(sala, id(1), 'Lucía', 'e2');
     expect(r.ok && r.nuevo).toBe(true);
     expect(sala.listar()).toMatchObject([{ id: id(1), nombre: 'Lucía', equipoId: 'e2', conMovil: true, foto: 0 }]);
     expect(sala.listar()[0]?.publico).toMatch(/^[0-9a-f]{16}$/);
   });
   it('si el móvil vuelve con el mismo identificador no se duplica ni cambia de equipo', () => {
     const { sala } = nuevaSala();
-    sala.unirse(id(1), 'Lucía', 'e2');
-    const otra = sala.unirse(id(1), 'Otro nombre', 'e4');
+    entrar(sala, id(1), 'Lucía', 'e2');
+    const otra = entrar(sala, id(1), 'Otro nombre', 'e4');
     expect(otra.ok && otra.nuevo).toBe(false);
     expect(otra.ok && otra.jugador).toMatchObject({ nombre: 'Lucía', equipoId: 'e2' });
     expect(sala.listar()).toHaveLength(1);
   });
   it('con la entrada cerrada rechaza a los nuevos pero deja volver a los que ya estaban', () => {
     const { sala } = nuevaSala();
-    sala.unirse(id(1), 'Lucía', 'e1');
+    entrar(sala, id(1), 'Lucía', 'e1');
     sala.fijarEntrada(false);
-    const tarde = sala.unirse(id(2), 'Pablo', 'e1');
+    const tarde = entrar(sala, id(2), 'Pablo', 'e1');
     expect(tarde.ok).toBe(false);
-    expect(sala.unirse(id(1), 'Lucía', 'e1').ok).toBe(true);
+    expect(entrar(sala, id(1), 'Lucía', 'e1').ok).toBe(true);
     sala.fijarEntrada(true);
-    expect(sala.unirse(id(2), 'Pablo', 'e1').ok).toBe(true);
+    expect(entrar(sala, id(2), 'Pablo', 'e1').ok).toBe(true);
   });
-  it('permite nombres repetidos', () => {
+  it('un nombre solo lo puede tener un móvil, y solo valen los de la lista', () => {
     const { sala } = nuevaSala();
-    expect(sala.unirse(id(1), 'Ana', 'e1').ok).toBe(true);
-    expect(sala.unirse(id(2), 'Ana', 'e1').ok).toBe(true);
-    expect(sala.listar().map((j) => j.nombre)).toEqual(['Ana', 'Ana']);
+    expect(entrar(sala, id(1), 'Ana', 'e1').ok).toBe(true);
+    const segundo = entrar(sala, id(2), 'Ana', 'e1');
+    expect(!segundo.ok && segundo.error).toMatch(/otro móvil/);
+    expect(sala.elegir(id(3), 'ffffffffffffffff').ok).toBe(false);
+    expect(sala.elegir(id(3), undefined).ok).toBe(false);
+    expect(sala.listar().map((j) => j.nombre)).toEqual(['Ana']);
+  });
+  it('soltar el móvil deja a la persona en la lista, en su equipo y con su foto', () => {
+    const { sala } = nuevaSala();
+    entrar(sala, id(1), 'Ana', 'e2');
+    sala.ponerFoto(id(1));
+    const publico = sala.obtener(id(1))!.publico;
+    expect(sala.liberar(id(1))).toBe(true);
+    expect(sala.obtener(id(1))).toBeNull();
+    expect(sala.listar()).toMatchObject([{ nombre: 'Ana', equipoId: 'e2', conMovil: false, foto: 1, publico }]);
+    expect(sala.elegir(id(2), publico).ok).toBe(true);
+    expect(sala.liberar('noexiste00')).toBe(false);
   });
   it('40 móviles entrando a la vez: todos dentro, ninguno duplicado, ningún equipo pasa de 10', () => {
     const { sala } = nuevaSala(4);
-    for (let i = 0; i < 40; i++) expect(sala.unirse(id(i), `Invitado ${i % 5}`, `e${(i % 4) + 1}`).ok).toBe(true);
-    for (let i = 0; i < 40; i++) sala.unirse(id(i), 'otra vez', 'e1'); // reconexiones
+    for (let i = 0; i < 40; i++) expect(entrar(sala, id(i), `Invitado ${i}`, `e${(i % 4) + 1}`).ok).toBe(true);
+    for (let i = 0; i < 40; i++) entrar(sala, id(i), 'otra vez', 'e1'); // reconexiones
     const lista = sala.listar();
     expect(lista).toHaveLength(40);
     expect(new Set(lista.map((j) => j.id)).size).toBe(40);
@@ -76,17 +90,17 @@ describe('entrada de jugadores', () => {
   });
   it('un equipo lleno rechaza al undécimo', () => {
     const { sala } = nuevaSala();
-    for (let i = 0; i < 10; i++) sala.unirse(id(i), `J${i}`, 'e1');
-    const r = sala.unirse(id(10), 'J10', 'e1');
+    for (let i = 0; i < 10; i++) entrar(sala, id(i), `J${i}`, 'e1');
+    const r = entrar(sala, id(10), 'J10', 'e1');
     expect(!r.ok && r.error).toMatch(/completo/);
-    expect(sala.unirse(id(10), 'J10', 'e2').ok).toBe(true);
+    expect(entrar(sala, id(10), 'J10', 'e2').ok).toBe(true);
   });
   it('rechaza equipos inexistentes e identificadores raros', () => {
     const { sala } = nuevaSala();
-    expect(sala.unirse(id(1), 'Ana', 'e99').ok).toBe(false);
-    expect(sala.unirse('corto', 'Ana', 'e1').ok).toBe(false);
-    expect(sala.unirse("x'; DROP TABLE jugadores;--", 'Ana', 'e1').ok).toBe(false);
-    expect(sala.listar()).toHaveLength(0);
+    expect(entrar(sala, id(1), 'Ana', 'e99').ok).toBe(false);
+    expect(entrar(sala, 'corto', 'Ana', 'e1').ok).toBe(false);
+    expect(entrar(sala, "x'; DROP TABLE jugadores;--", 'Ana', 'e1').ok).toBe(false);
+    expect(sala.listar().filter((p) => p.conMovil)).toHaveLength(0);
   });
 });
 
@@ -108,7 +122,7 @@ describe('nombres', () => {
   });
   it('el HTML se guarda como texto: se escapa al pintarlo, no al guardarlo', () => {
     const { sala } = nuevaSala();
-    sala.unirse(id(1), '<img src=x onerror=alert(1)>', 'e1');
+    entrar(sala, id(1), '<img src=x onerror=alert(1)>', 'e1');
     expect(sala.listar()[0]!.nombre).toBe('<img src=x onerror=alert(1)>');
   });
 });
@@ -116,7 +130,7 @@ describe('nombres', () => {
 describe('gestión por el DJ', () => {
   it('añade a alguien sin móvil, lo cambia de equipo, lo renombra y lo quita', () => {
     const { sala } = nuevaSala();
-    const alta = sala.anadirSinMovil('Abuela', 'e1');
+    const alta = sala.anadir('Abuela', 'e1');
     expect(alta.ok && alta.jugador.conMovil).toBe(false);
     const jugadorId = alta.ok ? alta.jugador.id : '';
     expect(sala.cambiarEquipo(jugadorId, 'e3').ok).toBe(true);
@@ -129,23 +143,23 @@ describe('gestión por el DJ', () => {
   });
   it('cambiar de equipo respeta el máximo y los equipos que existen', () => {
     const { sala } = nuevaSala();
-    for (let i = 0; i < 10; i++) sala.unirse(id(i), `J${i}`, 'e1');
-    sala.unirse(id(10), 'Otro', 'e2');
+    for (let i = 0; i < 10; i++) entrar(sala, id(i), `J${i}`, 'e1');
+    entrar(sala, id(10), 'Otro', 'e2');
     expect(sala.cambiarEquipo(id(10), 'e1').ok).toBe(false);
     expect(sala.cambiarEquipo(id(10), 'e99').ok).toBe(false);
     expect(sala.cambiarEquipo('noexiste00', 'e1').ok).toBe(false);
   });
   it('un jugador quitado puede volver a entrar con el mismo móvil si la entrada está abierta', () => {
     const { sala } = nuevaSala();
-    sala.unirse(id(1), 'Ana', 'e1');
+    entrar(sala, id(1), 'Ana', 'e1');
     sala.quitar(id(1));
-    expect(sala.unirse(id(1), 'Ana', 'e2').ok).toBe(true);
+    expect(entrar(sala, id(1), 'Ana', 'e2').ok).toBe(true);
   });
   it('el reparto al azar es equilibrado y no pierde a nadie', () => {
     const { sala } = nuevaSala(4);
     // e1 admite solo 10: los 8 que sobran se rechazan y entran en e2.
     for (let i = 0; i < 18; i++) {
-      if (!sala.unirse(id(i), `J${i}`, 'e1').ok) sala.unirse(id(i), `J${i}`, 'e2');
+      if (!entrar(sala, id(i), `J${i}`, 'e1').ok) entrar(sala, id(i), `J${i}`, 'e2');
     }
     const lista = sala.repartirAlAzar(azarConSemilla(5));
     expect(lista).toHaveLength(18);
@@ -153,9 +167,20 @@ describe('gestión por el DJ', () => {
     expect(Math.max(...porEquipo) - Math.min(...porEquipo)).toBeLessThanOrEqual(1);
     expect(porEquipo.reduce((a, b) => a + b, 0)).toBe(18);
   });
+  it('la lista se añade de golpe, sin equipo, y avisa de los repetidos', () => {
+    const { sala } = nuevaSala();
+    const r = sala.anadirVarios('Carmen\nPepe, Íñigo\n\n  carmén ');
+    expect(r.anadidos).toBe(3);
+    expect(r.errores).toHaveLength(1);
+    expect(sala.listar().map((j) => [j.nombre, j.equipoId, j.conMovil])).toEqual([['Carmen', '', false], ['Pepe', '', false], ['Íñigo', '', false]]);
+    sala.repartirAlAzar(azarConSemilla(1));
+    expect(sala.listar().every((j) => j.equipoId !== '')).toBe(true);
+    sala.deshacerEquipos();
+    expect(sala.listar().every((j) => j.equipoId === '')).toBe(true);
+  });
   it('el reparto con la misma semilla da el mismo resultado', () => {
     const a = nuevaSala(3).sala;
-    for (let i = 0; i < 9; i++) a.unirse(id(i), `J${i}`, 'e1');
+    for (let i = 0; i < 9; i++) entrar(a, id(i), `J${i}`, 'e1');
     const primero = a.repartirAlAzar(azarConSemilla(9)).map((j) => `${j.id}:${j.equipoId}`);
     const segundo = a.repartirAlAzar(azarConSemilla(9)).map((j) => `${j.id}:${j.equipoId}`);
     expect(segundo).toEqual(primero);
@@ -165,7 +190,7 @@ describe('gestión por el DJ', () => {
 describe('persistencia de la sala', () => {
   it('los jugadores y el estado de la entrada sobreviven a cerrar y reabrir', () => {
     const { db, sala, sesion } = nuevaSala();
-    sala.unirse(id(1), 'Lucía', 'e2');
+    entrar(sala, id(1), 'Lucía', 'e2');
     sala.fijarEntrada(false);
     db.close();
 
@@ -179,7 +204,7 @@ describe('persistencia de la sala', () => {
   });
   it('cada partida nueva tiene otro código y su propia lista de jugadores', () => {
     const { db, sala, sesion } = nuevaSala(4, 'AAAA');
-    sala.unirse(id(1), 'Lucía', 'e1');
+    entrar(sala, id(1), 'Lucía', 'e1');
     const r = Sesion.nueva(db, equipos(4), canciones(60), CONFIG_POR_DEFECTO, { codigo: () => 'BBBB' });
     if (!r.ok) throw new Error(r.error);
     expect(sesion.codigo).toBe('AAAA');

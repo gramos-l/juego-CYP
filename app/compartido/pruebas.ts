@@ -13,13 +13,13 @@ export interface InfoPrueba {
   valida: 'app' | 'dj';
 }
 
-// Colores del prototipo: un color por prueba.
+// Verdes y granates, que se distinguen también por claridad, nombre e icono.
 export const INFO_PRUEBA: Record<Prueba, InfoPrueba> = {
-  cronologia: { nombre: 'Cronología', corto: 'Cronología', icono: '⟷', color: '#1c46c4', tinta: '#ffffff', pregunta: '¿En qué hueco de vuestra línea va esta canción?', valida: 'app' },
-  artista: { nombre: 'Artista', corto: 'Artista', icono: '♪', color: '#cf2424', tinta: '#ffffff', pregunta: '¿Quién canta?', valida: 'dj' },
-  titulo: { nombre: 'Título', corto: 'Título', icono: 'Aa', color: '#ff8fbf', tinta: '#17130f', pregunta: '¿Cómo se llama la canción?', valida: 'dj' },
-  decada: { nombre: 'Década', corto: 'Década', icono: '’80', color: '#ff7a1a', tinta: '#17130f', pregunta: '¿De qué década es?', valida: 'app' },
-  continua: { nombre: 'Continúa la canción', corto: 'Continúa', icono: '…', color: '#fff8e4', tinta: '#17130f', pregunta: 'El DJ para la música. ¿Cómo sigue la letra?', valida: 'dj' },
+  cronologia: { nombre: 'Cronología', corto: 'Cronología', icono: '⟷', color: '#14573a', tinta: '#ffffff', pregunta: '¿En qué hueco de vuestra línea va esta canción?', valida: 'app' },
+  artista: { nombre: 'Artista', corto: 'Artista', icono: '♪', color: '#b3202a', tinta: '#ffffff', pregunta: '¿Quién canta?', valida: 'dj' },
+  titulo: { nombre: 'Título', corto: 'Título', icono: 'Aa', color: '#fff8e8', tinta: '#1d1712', pregunta: '¿Cómo se llama la canción?', valida: 'dj' },
+  decada: { nombre: 'Década', corto: 'Década', icono: '’80', color: '#2a7d50', tinta: '#ffffff', pregunta: '¿De qué década es?', valida: 'app' },
+  continua: { nombre: 'Continúa la canción', corto: 'Continúa', icono: '…', color: '#7a1520', tinta: '#ffffff', pregunta: 'El DJ para la música. ¿Cómo sigue la letra?', valida: 'dj' },
 };
 
 export const DECADAS = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020] as const;

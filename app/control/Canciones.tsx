@@ -103,7 +103,7 @@ export function Canciones({ avisar }: { avisar: (t: string) => void }) {
             <thead><tr><th scope="col" style={{ textAlign: 'left' }}>Año</th><th scope="col" style={{ textAlign: 'left' }}>Canción</th><th scope="col"><span className="solo-lectores">Acciones</span></th></tr></thead>
             <tbody>
               {lista.map((c) => (
-                <tr key={c.id} style={{ borderTop: '1px solid #17130f30', opacity: c.activa ? 1 : 0.55 }}>
+                <tr key={c.id} style={{ borderTop: '1px solid #1d171230', opacity: c.activa ? 1 : 0.55 }}>
                   <td className="grande" style={{ width: 70 }}>{c.anio}</td>
                   <td>
                     <b>{c.titulo}</b> <span className="nota">— {c.artista}{c.enlace ? ' · con enlace' : ''}{!c.activa ? ' · desactivada' : ''}</span>

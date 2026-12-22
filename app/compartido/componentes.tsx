@@ -104,7 +104,7 @@ export function Confeti({ cantidad = 70 }: { cantidad?: number }) {
         izq: Math.random() * 100,
         retraso: Math.random() * 1.6,
         duracion: 2.6 + Math.random() * 2.2,
-        color: ['#ffcb2e', '#cf2424', '#1c46c4', '#ff8fbf', '#ff7a1a', '#0f7a4a'][i % 6] as string,
+        color: ['#ffd968', '#d8323c', '#fff8e8', '#3c9c69', '#e9b949', '#b3202a'][i % 6] as string,
         giro: Math.random() * 720 - 360,
       })),
     [cantidad],

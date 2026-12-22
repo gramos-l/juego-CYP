@@ -57,8 +57,12 @@ afterEach(async () => {
 });
 
 const idMovil = (n: number) => `movil-${String(n).padStart(4, '0')}`;
-const unirse = (n: number, equipoId: string, codigo = 'ABCD', nombre = `Invitado ${n}`) =>
-  pedir(servidores.puertoJugadores, 'POST', '/api/unirse', { codigo, jugadorId: idMovil(n), nombre, equipoId });
+/** El DJ apunta a la persona (si no está) y su móvil elige ese nombre. */
+const unirse = (n: number, equipoId: string, codigo = 'ABCD', nombre = `Invitado ${n}`) => {
+  const buscar = () => juego.sala.listar().find((j) => j.nombre === nombre);
+  if (!buscar()) juego.cambiarSala((s) => s.anadir(nombre, equipoId));
+  return pedir(servidores.puertoJugadores, 'POST', '/api/unirse', { codigo, jugadorId: idMovil(n), persona: buscar()?.publico ?? 'nadie' });
+};
 
 let contador = 0;
 const accion = (cuerpo: unknown) => pedir(servidores.puertoControl, 'POST', '/api/control/accion', { id: `t${++contador}`, accion: cuerpo });
@@ -129,7 +133,7 @@ describe('entrada de jugadores', () => {
     const r = await unirse(1, 'e2');
     expect(r.estado).toBe(200);
     expect(r.cuerpo).toMatchObject({ ok: true, nuevo: true, jugador: { nombre: 'Invitado 1', equipoId: 'e2' } });
-    const m = await control.esperar((x) => x.tipo === 'estado' && x.datos.jugadores.length === 1);
+    const m = await control.esperar((x) => x.tipo === 'estado' && x.datos.jugadores[0]?.conMovil);
     expect(m.datos.jugadores[0].nombre).toBe('Invitado 1');
   });
   it('un código incorrecto no entra, y tras 10 fallos se bloquea esa IP aunque acierte', async () => {
@@ -138,37 +142,65 @@ describe('entrada de jugadores', () => {
     for (let i = 0; i < 9; i++) await unirse(1, 'e1', 'ZZZZ');
     const bloqueado = await unirse(1, 'e1', 'ABCD');
     expect(bloqueado.estado).toBe(429);
-    expect(juego.sala.listar()).toHaveLength(0);
+    expect(juego.sala.listar().filter((j) => j.conMovil)).toHaveLength(0);
   });
   it('un código antiguo de otra partida no sirve', async () => {
     await montar();
     expect((await unirse(1, 'e1', 'ABCE')).estado).toBe(403);
   });
-  it('GET /api/sala devuelve los equipos con su ocupación y exige el código', async () => {
+  it('GET /api/sala devuelve la lista para elegir quién eres, sin datos privados, y exige el código', async () => {
     await montar();
     await unirse(1, 'e1');
     const r = await pedir(servidores.puertoJugadores, 'GET', '/api/sala?codigo=ABCD');
-    expect(r.cuerpo.equipos).toEqual([
-      { id: 'e1', nombre: 'Equipo 1', personas: 1 },
-      { id: 'e2', nombre: 'Equipo 2', personas: 0 },
-      { id: 'e3', nombre: 'Equipo 3', personas: 0 },
-    ]);
+    juego.sala.anadir('Libre');
+    const r2 = await pedir(servidores.puertoJugadores, 'GET', '/api/sala?codigo=ABCD');
+    expect(r.cuerpo.personas).toHaveLength(1);
+    expect(r2.cuerpo.personas).toMatchObject([{ nombre: 'Invitado 1', ocupada: true }, { nombre: 'Libre', ocupada: false }]);
+    expect(JSON.stringify(r2.cuerpo)).not.toContain(idMovil(1));
     expect((await pedir(servidores.puertoJugadores, 'GET', '/api/sala')).estado).toBe(403);
   });
-  it('40 móviles entran a la vez sin duplicados ni errores, con nombres repetidos', async () => {
+  it('40 móviles entran a la vez sin duplicados ni errores', async () => {
     await montar(CONFIG_POR_DEFECTO);
-    const resultados = await Promise.all(
-      Array.from({ length: 40 }, (_, i) => unirse(i, `e${(i % 3) + 1}`, 'ABCD', 'Ana')),
-    );
-    const fallos = resultados.filter((r) => r.estado !== 200);
-    // 3 equipos x 10 = 30 plazas: los 10 últimos reciben "equipo completo" y no rompen nada.
-    expect(fallos.every((r) => r.estado === 409)).toBe(true);
-    expect(juego.sala.listar()).toHaveLength(30);
-    expect(new Set(juego.sala.listar().map((j) => j.id)).size).toBe(30);
+    const resultados = await Promise.all(Array.from({ length: 40 }, (_, i) => unirse(i, '')));
+    expect(resultados.every((r) => r.estado === 200)).toBe(true);
+    expect(new Set(juego.sala.listar().map((j) => j.id)).size).toBe(40);
+  });
+  it('si 20 móviles eligen el mismo nombre a la vez, solo se lo queda uno', async () => {
+    await montar();
+    const resultados = await Promise.all(Array.from({ length: 20 }, (_, i) => unirse(i, 'e1', 'ABCD', 'Ana')));
+    expect(resultados.filter((r) => r.estado === 200)).toHaveLength(1);
+    expect(resultados.filter((r) => r.estado === 409)).toHaveLength(19);
+    expect(juego.sala.listar()).toHaveLength(1);
+  });
+  it('un móvil no puede apuntarse con un nombre que no está en la lista', async () => {
+    await montar();
+    const r = await pedir(servidores.puertoJugadores, 'POST', '/api/unirse', { codigo: 'ABCD', jugadorId: idMovil(1), persona: 'inventada', nombre: 'Colado', equipoId: 'e1' });
+    expect(r.estado).toBe(409);
+    expect(juego.sala.listar()).toHaveLength(0);
+  });
+  it('«No soy yo» suelta el nombre, cierra ese móvil y deja elegir otro', async () => {
+    await montar();
+    await unirse(1, 'e1');
+    const movil = await conectar(servidores.puertoJugadores, `/ws/jugador?id=${idMovil(1)}&codigo=ABCD`);
+    await movil.esperar((m) => m.tipo === 'estado');
+    expect((await pedir(servidores.puertoJugadores, 'POST', '/api/soltar', { codigo: 'ABCD', jugadorId: idMovil(1) })).estado).toBe(200);
+    expect(await cerrado(movil)).toBe(4403);
+    expect((await unirse(2, 'e1', 'ABCD', 'Invitado 1')).estado).toBe(200);
+    expect((await pedir(servidores.puertoJugadores, 'POST', '/api/soltar', { codigo: 'ZZZZ', jugadorId: idMovil(2) })).estado).toBe(403);
+  });
+  it('quien no tiene equipo ve la partida pero no puede jugar', async () => {
+    await montar();
+    await unirse(1, '');
+    await accion({ tipo: 'empezar' });
+    const movil = await conectar(servidores.puertoJugadores, `/ws/jugador?id=${idMovil(1)}&codigo=ABCD`);
+    const m = await movil.esperar((x) => x.tipo === 'estado');
+    expect(m.datos).toMatchObject({ miEquipoId: '', esMiTurno: false, puedeRobar: false, miNombre: 'Invitado 1' });
+    movil.enviar({ tipo: 'intento', id: 'a1', intento: { tipo: 'girar' } });
+    expect((await movil.esperar((x) => x.tipo === 'resultado')).error).toMatch(/equipo/);
   });
   it('rechaza cuerpos mal formados sin romperse', async () => {
     await montar();
-    for (const cuerpo of [null, [], 'x', { codigo: 'ABCD' }, { codigo: 'ABCD', jugadorId: 5, nombre: 'a', equipoId: 'e1' }, { codigo: 'ABCD', jugadorId: idMovil(1), nombre: {}, equipoId: 'e1' }]) {
+    for (const cuerpo of [null, [], 'x', { codigo: 'ABCD' }, { codigo: 'ABCD', jugadorId: 5, nombre: 'a', equipoId: 'e1' }, { codigo: 'ABCD', jugadorId: idMovil(1), persona: {} }]) {
       const r = await pedir(servidores.puertoJugadores, 'POST', '/api/unirse', cuerpo);
       expect([400, 403], JSON.stringify(cuerpo)).toContain(r.estado);
     }
@@ -277,7 +309,7 @@ describe('Control', () => {
     expect((await pantalla.esperar((m) => m.datos.fase === 'TURNO')).datos.equipos).toHaveLength(3);
     await control.esperar((m) => m.datos.fase === 'TURNO');
   });
-  it('gestiona la sala: añadir sin móvil, cambiar de equipo, renombrar, repartir y cerrar entrada', async () => {
+  it('gestiona la sala: añadir, cambiar de equipo, renombrar, repartir y cerrar entrada', async () => {
     await montar();
     const p = servidores.puertoControl;
     const alta = await pedir(p, 'POST', '/api/control/sala/anadir', { nombre: 'Abuela', equipoId: 'e1' });

@@ -117,7 +117,9 @@ describe('canciones', () => {
 describe('partida nueva', () => {
   it('crea la partida, cambia el código y desconecta a los móviles con el código viejo', async () => {
     const viejo = codigoActual();
-    await pedir(srv.puertoJugadores, 'POST', '/api/unirse', { codigo: viejo, jugadorId: 'movil-0001', nombre: 'Ana', equipoId: 'e1' });
+    const alta = await C('POST', '/api/control/sala/anadir', { nombre: 'Ana', equipoId: 'e1' });
+    await C('POST', '/api/control/sala/anadir-varios', { texto: 'Luis' });
+    await pedir(srv.puertoJugadores, 'POST', '/api/unirse', { codigo: viejo, jugadorId: 'movil-0001', persona: alta.cuerpo.jugador.publico });
     const movil = await conectar(srv.puertoJugadores, `/ws/jugador?id=movil-0001&codigo=${viejo}`);
     await movil.esperar((m) => m.tipo === 'estado');
 
@@ -125,6 +127,8 @@ describe('partida nueva', () => {
     expect(r.estado).toBe(200);
     expect(await cerrado(movil)).toBe(4410);
     expect(codigoActual()).not.toBe(viejo);
+    // La lista de jugadores se conserva; los móviles tienen que volver a elegir.
+    expect(app.juego.sala.listar()).toMatchObject([{ nombre: 'Ana', equipoId: 'e1', conMovil: false }, { nombre: 'Luis', equipoId: '', conMovil: false }]);
     expect(app.juego.partida.estado.equipos.map((e) => e.nombre)).toEqual(['Rojos', 'Azules']);
     expect(app.juego.partida.estado.config).toMatchObject({ rondas: 2, robo: false });
     expect((await pedir(srv.puertoJugadores, 'GET', `/api/sala?codigo=${viejo}`)).estado).toBe(403);

@@ -171,7 +171,10 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
 
         {datos.fase === 'INICIO' && (
           <>
-            <p>{datos.jugadores.length === 0 ? 'Todavía no ha entrado nadie.' : `${datos.jugadores.length} personas dentro.`} Basta con un móvil por equipo.</p>
+            <p>Han entrado {datos.jugadores.filter((j) => j.conMovil).length} de {datos.jugadores.length} jugadores. Basta con un móvil por equipo.</p>
+            {datos.jugadores.some((j) => j.equipoId === '') && (
+              <p className="aviso">Hay {datos.jugadores.filter((j) => j.equipoId === '').length} sin equipo. Haz los equipos en la pestaña Jugadores antes de empezar.</p>
+            )}
             <div className="fila">
               <button onClick={() => void hacer({ tipo: 'empezar' })}>Empezar la partida</button>
               <button className="sec" onClick={alAbrirAjustes}>Cambiar equipos y ajustes…</button>

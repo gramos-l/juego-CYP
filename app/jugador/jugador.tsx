@@ -1,8 +1,9 @@
-import { StrictMode, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Respuesta } from '../../juego';
 import type { MensajeJugador } from '../../servidor/juego';
 import '../compartido/estilos.css';
+import { Belen, Guirnalda } from '../compartido/adornos';
 import { LineaTemporal, Marcador } from '../compartido/componentes';
 import { colorDeEquipo } from '../compartido/equipos';
 import { FotoPerfil } from './FotoPerfil';
@@ -12,7 +13,7 @@ import { useCuenta } from '../compartido/tiempo';
 
 /*
  * Página del móvil. Va por HTTP normal: nada de HTTPS, PWA, cámara en directo ni portapapeles moderno.
- * Solo guarda el identificador para volver a entrar (y el nombre para rellenar el formulario).
+ * Solo guarda el identificador para volver a entrar.
  */
 
 const CLAVE = 'ruleta.movil';
@@ -20,7 +21,6 @@ const CLAVE = 'ruleta.movil';
 interface Guardado {
   id: string;
   codigo: string;
-  nombre: string;
   unido: boolean;
 }
 
@@ -34,25 +34,23 @@ function leerGuardado(): Guardado {
   const codigoUrl = new URLSearchParams(location.search).get('c')?.trim().toUpperCase();
   const id = typeof g.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(g.id) ? g.id : idAleatorio();
   const mismoCodigo = !codigoUrl || codigoUrl === g.codigo;
-  return { id, codigo: codigoUrl ?? g.codigo ?? '', nombre: g.nombre ?? '', unido: mismoCodigo && g.unido === true };
+  return { id, codigo: codigoUrl ?? g.codigo ?? '', unido: mismoCodigo && g.unido === true };
 }
 
 const guardar = (g: Guardado) => localStorage.setItem(CLAVE, JSON.stringify(g));
-
-type Estilo = CSSProperties & { '--t'?: string };
 
 // ---------- Entrada ----------
 
 interface InfoSala {
   entradaAbierta: boolean;
-  maxPorEquipo: number;
-  equipos: { id: string; nombre: string; personas: number }[];
+  /** La lista del DJ. `ocupada`: ya la ha elegido otro móvil. */
+  personas: { id: string; nombre: string; ocupada: boolean }[];
 }
 
 function Entrada({ inicial, alUnirse }: { inicial: Guardado; alUnirse: (g: Guardado) => void }) {
   const [codigo, setCodigo] = useState(inicial.codigo);
-  const [nombre, setNombre] = useState(inicial.nombre);
-  const [equipoId, setEquipoId] = useState<string | null>(null);
+  const [persona, setPersona] = useState<string | null>(null);
+  const [vuelta, setVuelta] = useState(0);
   const [sala, setSala] = useState<InfoSala | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -83,24 +81,32 @@ function Entrada({ inicial, alUnirse }: { inicial: Guardado; alUnirse: (g: Guard
       activo = false;
       clearTimeout(espera);
     };
-  }, [codigo]);
+  }, [codigo, vuelta]);
+
+  // Mientras se elige, la lista se refresca para ver quién ha entrado ya.
+  useEffect(() => {
+    const id = setInterval(() => setVuelta((v) => v + 1), 4000);
+    return () => clearInterval(id);
+  }, []);
 
   const unirse = async () => {
-    if (!equipoId) return;
+    if (!persona) return;
     setEnviando(true);
     setError(null);
     try {
       const r = await fetch('/api/unirse', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ codigo: codigo.trim(), jugadorId: inicial.id, nombre, equipoId }),
+        body: JSON.stringify({ codigo: codigo.trim(), jugadorId: inicial.id, persona }),
       });
       const datos = (await r.json()) as { ok: boolean; error?: string };
       if (!datos.ok) {
         setError(datos.error ?? 'No se pudo entrar.');
+        setPersona(null);
+        setVuelta((v) => v + 1);
         return;
       }
-      alUnirse({ id: inicial.id, codigo: codigo.trim().toUpperCase(), nombre: nombre.trim(), unido: true });
+      alUnirse({ id: inicial.id, codigo: codigo.trim().toUpperCase(), unido: true });
     } catch {
       setError('No se puede conectar. ¿Estás en la misma wifi que el Mac?');
     } finally {
@@ -109,57 +115,53 @@ function Entrada({ inicial, alUnirse }: { inicial: Guardado; alUnirse: (g: Guard
   };
 
   return (
-    <main style={{ maxWidth: 480, margin: '0 auto', padding: 16, display: 'grid', gap: 16 }}>
-      <h1>La ruleta de Carmencita y Pepe</h1>
-      <form
-        className="tarjeta"
-        style={{ display: 'grid', gap: 14 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void unirse();
-        }}
-      >
-        <label>
-          Código de la sala
-          <input value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} maxLength={8} autoCapitalize="characters" autoComplete="off" inputMode="text" aria-describedby="ayuda-codigo" />
-        </label>
-        <p id="ayuda-codigo" className="nota">Sale en la tele, debajo del QR.</p>
+    <>
+      <Belen />
+      <main style={{ maxWidth: 480, margin: '0 auto', padding: 16, display: 'grid', gap: 16 }}>
+        <h1 style={{ fontSize: 34, textAlign: 'center' }}>La ruleta de Carmencita y Pepe</h1>
+        <form
+          className="tarjeta"
+          style={{ display: 'grid', gap: 14 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void unirse();
+          }}
+        >
+          {/* Con el QR el código ya viene puesto: solo se pide si falta o no vale. */}
+          {!sala && (
+            <label>
+              Código de la sala
+              <input value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} maxLength={8} autoCapitalize="characters" autoComplete="off" inputMode="text" aria-describedby="ayuda-codigo" />
+              <span id="ayuda-codigo" className="nota" style={{ fontWeight: 400 }}>Sale en la tele, debajo del QR.</span>
+            </label>
+          )}
 
-        <label>
-          Tu nombre
-          <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={30} autoComplete="given-name" required />
-        </label>
+          {sala && !sala.entradaAbierta && <p className="aviso" role="alert">La entrada está cerrada. Pídele al DJ que la abra.</p>}
+          {sala && (
+            <fieldset className="quien">
+              <legend className="grande" style={{ fontSize: 30 }}>¿Quién eres?</legend>
+              {[...sala.personas]
+                .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+                .map((p) => (
+                  <button key={p.id} type="button" aria-pressed={persona === p.id} disabled={p.ocupada} onClick={() => setPersona(p.id)}>
+                    <span>{p.nombre}</span>
+                    {p.ocupada && <span className="nota">Ya ha entrado</span>}
+                  </button>
+                ))}
+              {sala.personas.length === 0 && <p>El DJ todavía no ha puesto la lista de jugadores.</p>}
+              <p className="nota">¿No sales en la lista? Pídele al DJ que te añada.</p>
+            </fieldset>
+          )}
 
-        {sala && !sala.entradaAbierta && <p className="aviso" role="alert">La entrada está cerrada. Pídele al DJ que la abra.</p>}
-        {sala && (
-          <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 8 }}>
-            <legend style={{ fontWeight: 600, marginBottom: 6 }}>Elige tu equipo</legend>
-            {sala.equipos.map((e) => {
-              const lleno = e.personas >= sala.maxPorEquipo;
-              const estilo: Estilo = { '--t': colorDeEquipo(e.id).fondo };
-              return (
-                <button
-                  key={e.id}
-                  type="button"
-                  aria-pressed={equipoId === e.id}
-                  disabled={lleno}
-                  onClick={() => setEquipoId(e.id)}
-                  style={{ ...estilo, background: 'var(--t)', justifyContent: 'space-between' }}
-                >
-                  <span>{e.nombre}</span>
-                  <span>{lleno ? 'Completo' : `${e.personas} ${e.personas === 1 ? 'persona' : 'personas'}`}</span>
-                </button>
-              );
-            })}
-          </fieldset>
-        )}
-
-        {error && <p className="aviso" role="alert">{error}</p>}
-        <button type="submit" disabled={!sala?.entradaAbierta || !equipoId || nombre.trim() === '' || enviando}>
-          {enviando ? 'Entrando…' : 'Entrar a jugar'}
-        </button>
-      </form>
-    </main>
+          {error && <p className="aviso" role="alert">{error}</p>}
+          {sala && (
+            <button type="submit" disabled={!sala.entradaAbierta || !persona || enviando} style={persona ? { position: 'sticky', bottom: 12 } : undefined}>
+              {enviando ? 'Entrando…' : persona ? `Entrar como ${sala.personas.find((p) => p.id === persona)?.nombre ?? ''}` : 'Elige tu nombre'}
+            </button>
+          )}
+        </form>
+      </main>
+    </>
   );
 }
 
@@ -210,6 +212,21 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
     [enviar, mostrarAviso],
   );
 
+  /** Suelta el nombre: el servidor cierra la conexión y se vuelve a la lista. */
+  const soltar = async () => {
+    try {
+      const r = await fetch('/api/soltar', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ codigo: guardado.codigo, jugadorId: guardado.id }),
+      });
+      const j = (await r.json()) as { ok: boolean; error?: string };
+      if (!j.ok) mostrarAviso(j.error ?? 'No se pudo.');
+    } catch {
+      mostrarAviso('Sin conexión. Prueba otra vez.');
+    }
+  };
+
   const cuenta = useCuenta(datos?.reloj, recibidoEn);
   if (!datos) return <main style={{ padding: 16 }}><p role="status">Conectando…</p></main>;
 
@@ -223,12 +240,14 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
     <div style={{ minHeight: '100dvh' }}>
       <header style={{ background: colorMio.fondo, color: colorMio.tinta, padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div>
-          <b>{miEquipo?.nombre}</b>
-          <div className="nota">{guardado.nombre}</div>
+          <b>{datos.miNombre}</b>
+          <div className="nota">{miEquipo?.nombre ?? 'Sin equipo todavía'}</div>
         </div>
         <div className="nota" aria-live="polite">{datos.fase === 'INICIO' ? 'Esperando' : `Ronda ${datos.ronda}/${datos.totalRondas}`}</div>
       </header>
 
+      <Guirnalda />
+      {datos.miEquipoId === '' && datos.fase !== 'INICIO' && <p className="aviso" role="status" style={{ margin: 12 }}>Todavía no tienes equipo. Pídeselo al DJ.</p>}
       {!conectado && <p className="aviso" role="status" style={{ margin: 12 }}>Sin conexión. Reconectando…</p>}
       {aviso && <p className="aviso info" role="alert" style={{ margin: 12 }}>{aviso}</p>}
 
@@ -236,8 +255,9 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
         {datos.fase === 'INICIO' && (
           <section className="tarjeta centro" style={{ display: 'grid', gap: 8 }}>
             <h2 style={{ fontSize: 34 }}>¡Ya estás dentro!</h2>
-            <p>Mira la tele: en cuanto el DJ empiece la partida, aquí te tocará jugar.</p>
+            <p>{miEquipo ? `Juegas con ${miEquipo.nombre}. En cuanto el DJ empiece la partida, aquí te tocará jugar.` : 'El DJ te pondrá en un equipo antes de empezar.'}</p>
             <FotoPerfil id={guardado.id} codigo={guardado.codigo} fotoUrl={datos.miFotoUrl} />
+            <button className="sec peque" onClick={() => void soltar()}>No soy {datos.miNombre}</button>
           </section>
         )}
 
@@ -368,7 +388,7 @@ function Pregunta(props: {
     <section className="tarjeta" style={{ display: 'grid', gap: 12, background: info.color, color: info.tinta }}>
       <div className="fila" style={{ justifyContent: 'space-between' }}>
         <h2 style={{ fontSize: 32 }}><span aria-hidden="true">{info.icono}</span> {info.nombre}</h2>
-        <span className="reloj" role="timer" aria-live="off" style={{ fontSize: 56, color: ultimos ? '#fff' : undefined, background: ultimos ? '#cf2424' : undefined, borderRadius: 14, padding: '0 10px' }}>
+        <span className="reloj" role="timer" aria-live="off" style={{ fontSize: 56, color: ultimos ? '#fff' : undefined, background: ultimos ? '#b3202a' : undefined, borderRadius: 14, padding: '0 10px' }}>
           {cuenta.segundos}
         </span>
       </div>
@@ -451,7 +471,7 @@ function App() {
       guardar(siguiente);
       return siguiente;
     });
-    setMensaje(motivo === 'nueva' ? 'La partida ha terminado. Escanea el QR nuevo de la tele para entrar en la siguiente.' : 'El DJ te ha sacado de la partida o el código ya no vale. Puedes volver a entrar.');
+    setMensaje(motivo === 'nueva' ? 'La partida ha terminado. Escanea el QR nuevo de la tele para entrar en la siguiente.' : 'Elige quién eres para volver a entrar.');
   }, []);
 
   return guardado.unido ? (

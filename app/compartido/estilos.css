@@ -1,50 +1,52 @@
-@import '@fontsource/lilita-one/latin-400.css';
-@import '@fontsource/lilita-one/latin-ext-400.css';
+@import '@fontsource/berkshire-swash/latin-400.css';
+@import '@fontsource/berkshire-swash/latin-ext-400.css';
 @import '@fontsource-variable/figtree/index.css';
 
-/* Funda de single: amarillo plano, vinilo negro, un color por prueba. */
+/* Navidad: verde abeto y granate de base, crema para leer; el dorado, solo para estrellas y puntos. */
 :root {
   color-scheme: light;
-  --bg: #ffcb2e;
-  --ink: #17130f;
-  --card: #fff8e4;
-  --pink: #ff8fbf;
-  --red: #cf2424;
-  --blue: #1c46c4;
-  --ok: #0f7a4a;
+  --bg: #0f3d2e;
+  --ink: #1d1712;
+  --card: #fff8e8;
+  --red: #b3202a;
+  --blue: #1f3f7a;
+  --oro: #e9b949;
+  --oro-oscuro: #8a5f00;
+  --ok: #1f7a4a;
 }
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--bg); color: var(--ink);
+  margin: 0; background: var(--bg); color: var(--card);
   font: 17px/1.5 'Figtree Variable', Figtree, system-ui, sans-serif; overflow-x: clip;
 }
 h1, h2, h3, .grande {
-  font-family: 'Lilita One', 'Figtree Variable', sans-serif; font-weight: 400; line-height: 1.05; margin: 0; text-wrap: balance;
+  font-family: 'Berkshire Swash', 'Figtree Variable', sans-serif; font-weight: 400; line-height: 1.05; margin: 0; text-wrap: balance;
 }
 h1 { font-size: 24px; } h2 { font-size: clamp(30px, 6vw, 52px); } h3 { font-size: 24px; }
 p { margin: 8px 0; max-width: 65ch; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button {
-  min-height: 48px; padding: 10px 20px; border: 0; border-radius: 99px; background: var(--ink); color: #fff;
+  min-height: 48px; padding: 10px 20px; border: 0; border-radius: 99px; background: var(--red); color: #fff;
   font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
 }
 button.sec { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
 button.peque { min-height: 44px; padding: 6px 14px; font-size: 15px; }
-button.ok { background: var(--ok); } button.mal { background: var(--red); }
+button.ok { background: var(--ok); box-shadow: inset 0 0 0 2px #fff8e8; } button.mal { background: var(--red); }
 button:disabled { opacity: 0.45; cursor: default; }
-button[aria-pressed='true'] { outline: 4px solid var(--blue); outline-offset: 2px; }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+button[aria-pressed='true'] { outline: 4px solid var(--oro); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
+:is(.tarjeta, .aviso) :focus-visible { outline-color: var(--blue); }
 input, select, textarea {
-  width: 100%; min-height: 46px; padding: 9px 13px; border: 2px solid var(--ink); border-radius: 12px; background: #fff;
+  width: 100%; min-height: 46px; padding: 9px 13px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink);
 }
 input[type='checkbox'] { width: 26px; height: 26px; min-height: 0; accent-color: var(--ink); flex: none; }
 label { font-weight: 600; }
 .fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .centro { justify-content: center; text-align: center; }
-.tarjeta { background: var(--card); border-radius: 22px; padding: 20px; }
+.tarjeta { background: var(--card); color: var(--ink); border-radius: 22px; padding: 20px; }
 .nota { font-size: 15px; }
-.aviso { background: #fff; border-left: 8px solid var(--red); border-radius: 12px; padding: 10px 14px; }
+.aviso { background: #fff; color: var(--ink); border-left: 8px solid var(--red); border-radius: 12px; padding: 10px 14px; }
 .aviso.info { border-left-color: var(--blue); }
 .solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .grande { font-variant-numeric: tabular-nums; }
@@ -57,11 +59,11 @@ label { font-weight: 600; }
 .avs { display: flex; flex-wrap: wrap; } .avs .av + .av { margin-left: -10px; }
 .eq {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
-  padding: 10px 12px; border-radius: 16px; background: var(--card); border-left: 14px solid var(--t);
+  padding: 10px 12px; border-radius: 16px; background: var(--card); color: var(--ink); border-left: 14px solid var(--t);
 }
-.eq.turno { box-shadow: inset 0 0 0 3px var(--ink); }
+.eq.turno { box-shadow: 0 0 0 4px var(--oro); }
 .eq b { overflow-wrap: anywhere; }
-.eq .grande { font-size: 34px; }
+.eq .grande { font-size: 34px; color: var(--oro-oscuro); }
 
 /* Línea temporal */
 .linea { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; width: 100%; max-width: 520px; }
@@ -73,19 +75,31 @@ label { font-weight: 600; }
 .linea button.hueco {
   width: 100%; min-height: 44px; background: transparent; color: inherit; border: 2px dashed currentColor; box-shadow: none; font-size: 15px;
 }
-.linea button.hueco[aria-pressed='true'] { background: #17130f22; border-style: solid; outline: none; }
+.linea button.hueco[aria-pressed='true'] { background: #fff8e84d; border-style: solid; outline: none; }
 
-.reloj { font-family: 'Lilita One', sans-serif; font-variant-numeric: tabular-nums; line-height: 1; }
+/* Las cifras van en Figtree: las de Berkshire son de estilo antiguo y el 0 parece una «o». */
+.reloj, .eq .grande, .linea .grande { font-family: 'Figtree Variable', Figtree, sans-serif; font-weight: 900; }
+.reloj { font-variant-numeric: tabular-nums; line-height: 1; }
 .barra { width: 100%; height: 14px; border-radius: 9px; background: #0003; overflow: hidden; }
 .barra i { display: block; height: 100%; background: currentColor; transition: width 0.2s linear; }
 
+/* Adornos */
+.belen { display: block; width: 100%; height: clamp(190px, 24vw, 300px); object-fit: cover; object-position: 50% 100%; }
+.guirnalda { height: 46px; background: url(./guirnalda.svg) 0 0 repeat-x; }
+
 /* Ruleta */
-.ruleta { position: relative; width: min(88vw, 460px); aspect-ratio: 1; }
-.ruleta svg { width: 100%; display: block; }
-.ruleta .aguja { position: absolute; top: -14px; left: 50%; margin-left: -16px; width: 32px; height: 38px; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.ruleta { position: relative; margin-top: 12px; width: min(88vw, 460px); aspect-ratio: 1; }
+.ruleta svg.rueda { width: 100%; display: block; overflow: visible; }
+.ruleta .aguja { position: absolute; z-index: 1; top: -20px; left: 50%; margin-left: -24px; width: 48px; height: 62px; }
 .ruleta .disco { transform-origin: 200px 200px; }
 
 @media (prefers-reduced-motion: reduce) {
   .confeti { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Lista de jugadores («¿Quién eres?») */
+.quien { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.quien legend { font-weight: 600; margin-bottom: 6px; }
+.quien button { justify-content: space-between; border-radius: 14px; background: #fff; color: var(--ink); box-shadow: inset 0 0 0 2px #1d171233; font-size: 18px; }
+.quien button[aria-pressed='true'] { background: var(--red); color: #fff; outline: none; }
