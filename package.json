@@ -1,0 +1,16 @@
+{
+  "name": "la-ruleta",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "La ruleta de Carmencita y Pepe: juego musical por equipos en local",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "tipos": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
+  }
+}
