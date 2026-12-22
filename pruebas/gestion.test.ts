@@ -38,6 +38,7 @@ describe('aislamiento de la gestión', () => {
     for (const [metodo, ruta] of [
       ['GET', '/api/control/canciones'], ['POST', '/api/control/canciones/importar'], ['POST', '/api/control/partida/nueva'],
       ['POST', '/api/control/copias/restaurar'], ['POST', '/api/control/borrar-todo'], ['GET', '/api/control/canciones/exportar?formato=csv'],
+      ['GET', '/api/control/boda'], ['POST', '/api/control/boda/apuntar'], ['GET', '/api/control/boda/exportar?formato=texto'],
     ] as const) {
       expect((await pedir(srv.puertoJugadores, metodo, ruta, metodo === 'POST' ? {} : undefined)).estado, ruta).toBe(404);
     }
@@ -92,6 +93,17 @@ describe('canciones', () => {
     expect(String(csv.cuerpo).trim().split('\n')).toHaveLength(207);
     expect((await C('GET', '/api/control/canciones/exportar?formato=html')).estado).toBe(400);
     expect((await C('GET', '/api/control/canciones/exportar')).estado).toBe(400);
+  });
+  it('la lista de la boda se apunta, se exporta y se borra desde Control', async () => {
+    const r = await C('POST', '/api/control/boda/apuntar', { titulo: 'Perfect', artista: 'Ed Sheeran' });
+    expect(r.cuerpo.ok).toBe(true);
+    expect((await C('POST', '/api/control/boda/apuntar', { titulo: 'perfect', artista: 'ed sheeran' })).cuerpo.ok).toBe(false);
+    expect((await C('POST', '/api/control/boda/apuntar', 'texto')).estado).toBe(400);
+    const txt = await C('GET', '/api/control/boda/exportar?formato=texto');
+    expect(String(txt.cuerpo)).toBe('Perfect - Ed Sheeran\n');
+    expect((await C('GET', '/api/control/boda/exportar?formato=pdf')).estado).toBe(400);
+    expect((await C('POST', '/api/control/boda/borrar', { id: r.cuerpo.cancion.id })).cuerpo.ok).toBe(true);
+    expect((await C('POST', '/api/control/boda/borrar', { id: r.cuerpo.cancion.id })).estado).toBe(404);
   });
   it('la URL de Spotify la construye el servidor', async () => {
     const [con] = app.catalogo.listar('Another One Bites');

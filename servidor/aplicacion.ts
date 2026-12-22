@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CONFIG_POR_DEFECTO, PRUEBAS, validarConfig, type Config, type Equipo } from '../juego';
 import { abrirBdConCopias, crearCopia, listarCopias, restaurarCopia } from './copias';
+import { Boda } from './boda';
 import { Catalogo } from './catalogoBd';
 import { Juego } from './juego';
 import { limpiarNombre } from './sala';
@@ -71,6 +72,11 @@ export class Aplicacion {
 
   get juego(): Juego {
     return this._juego;
+  }
+
+  /** La lista de la boda de la partida actual (la lista en sí es común a todas las partidas). */
+  get boda(): Boda {
+    return new Boda(this.db, this._juego.sesion.partidaId);
   }
 
   get baseDeDatos(): DatabaseSync {

@@ -393,6 +393,25 @@ function registrarGestion(app: FastifyInstance, aplicacion: Aplicacion): void {
       .header('x-content-type-options', 'nosniff')
       .send(aplicacion.catalogo.exportar(formato));
   });
+  app.get('/api/control/boda', async () => ({ ok: true, canciones: aplicacion.boda.listar() }));
+  app.post('/api/control/boda/apuntar', async (req, reply) => {
+    if (!esObjeto(req.body)) return mala(reply);
+    return aplicacion.boda.apuntar(req.body.titulo, req.body.artista);
+  });
+  app.post('/api/control/boda/borrar', async (req, reply) => {
+    const id = esObjeto(req.body) ? validarIdNumerico(req.body.id) : null;
+    if (id === null) return mala(reply);
+    return aplicacion.boda.borrar(id) ? { ok: true } : reply.code(404).send({ ok: false, error: 'Esa canción no está en la lista.' });
+  });
+  app.get('/api/control/boda/exportar', async (req, reply) => {
+    const { formato } = req.query as { formato?: unknown };
+    if (formato !== 'csv' && formato !== 'texto') return mala(reply);
+    return reply
+      .header('content-type', `text/${formato === 'csv' ? 'csv' : 'plain'}; charset=utf-8`)
+      .header('content-disposition', `attachment; filename="boda.${formato === 'csv' ? 'csv' : 'txt'}"`)
+      .header('x-content-type-options', 'nosniff')
+      .send(formato === 'csv' ? aplicacion.boda.exportarCsv() : aplicacion.boda.exportarTexto());
+  });
   /** La URL de Spotify la construye el servidor a partir de la canción: el navegador no aporta ninguna. */
   app.get('/api/control/canciones/spotify', async (req, reply) => {
     const id = validarIdNumerico(Number((req.query as { id?: unknown }).id));

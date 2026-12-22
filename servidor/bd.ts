@@ -57,6 +57,21 @@ export const MIGRACIONES: readonly string[] = [
     clave   TEXT    NOT NULL UNIQUE
   );
   `,
+  `
+  CREATE TABLE boda (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    partida_id INTEGER REFERENCES partidas(id) ON DELETE SET NULL,
+    jugador_id TEXT,
+    quien      TEXT    NOT NULL,
+    titulo     TEXT    NOT NULL,
+    artista    TEXT    NOT NULL,
+    origen     TEXT    NOT NULL CHECK (origen IN ('ganador', 'apuntada')),
+    clave      TEXT    NOT NULL,
+    creada     TEXT    NOT NULL
+  );
+  CREATE UNIQUE INDEX boda_por_jugador ON boda (partida_id, jugador_id) WHERE jugador_id IS NOT NULL;
+  CREATE UNIQUE INDEX boda_por_cancion ON boda (clave);
+  `,
 ];
 
 export const VERSION_ESQUEMA = MIGRACIONES.length;
