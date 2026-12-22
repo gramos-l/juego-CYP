@@ -1,4 +1,4 @@
-import type { Accion, Respuesta } from '../juego';
+import { PRUEBAS, type Accion, type AjustePrueba, type Config, type Prueba, type Respuesta } from '../juego';
 import type { Intento } from './juego';
 
 /*
@@ -83,6 +83,55 @@ export function validarAccion(x: unknown): Accion | null {
     default:
       return null;
   }
+}
+
+/** Identificador numérico de una fila (canción, etc.). */
+export function validarIdNumerico(x: unknown): number | null {
+  return esEntero(x) && x > 0 ? x : null;
+}
+
+/**
+ * Ajustes opcionales al empezar una partida. Solo se aceptan estas claves y estos tipos; los
+ * rangos exactos los comprueba después `validarConfig`.
+ */
+export function validarConfigParcial(x: unknown): Partial<Config> | null {
+  if (x === undefined || x === null) return {};
+  if (!esObjeto(x)) return null;
+  const r: Partial<Config> = {};
+  for (const [clave, valor] of Object.entries(x)) {
+    switch (clave) {
+      case 'rondas':
+      case 'puntosRobo':
+      case 'segundosRobo':
+        if (!esEntero(valor)) return null;
+        r[clave] = valor;
+        break;
+      case 'robo':
+      case 'priorizarPreferidas':
+        if (typeof valor !== 'boolean') return null;
+        r[clave] = valor;
+        break;
+      case 'pruebas': {
+        if (!esObjeto(valor)) return null;
+        const pruebas: Partial<Record<Prueba, Partial<AjustePrueba>>> = {};
+        for (const [nombre, ajuste] of Object.entries(valor)) {
+          if (!(PRUEBAS as readonly string[]).includes(nombre) || !esObjeto(ajuste)) return null;
+          const parcial: Partial<AjustePrueba> = {};
+          for (const [campo, v] of Object.entries(ajuste)) {
+            if (campo === 'activa' && typeof v === 'boolean') parcial.activa = v;
+            else if ((campo === 'puntos' || campo === 'segundos') && esEntero(v)) parcial[campo] = v;
+            else return null;
+          }
+          pruebas[nombre as Prueba] = parcial;
+        }
+        r.pruebas = pruebas as Config['pruebas'];
+        break;
+      }
+      default:
+        return null;
+    }
+  }
+  return r;
 }
 
 export { esObjeto, esTexto };

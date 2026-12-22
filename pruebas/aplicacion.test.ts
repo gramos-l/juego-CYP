@@ -1,0 +1,158 @@
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Aplicacion } from '../servidor/aplicacion';
+
+const CSV = readFileSync(new URL('../canciones.csv', import.meta.url), 'utf8');
+let raiz: string;
+const abiertas: Aplicacion[] = [];
+
+const abrir = () => {
+  const a = Aplicacion.abrir(raiz, { csvInicial: CSV });
+  abiertas.push(a);
+  return a;
+};
+let n = 0;
+const control = (a: Aplicacion, accion: Parameters<Aplicacion['juego']['desdeControl']>[1]) => {
+  const r = a.juego.desdeControl(`t${++n}`, accion);
+  if (!r.ok) throw new Error(`${accion.tipo}: ${r.error}`);
+};
+
+beforeEach(() => {
+  raiz = mkdtempSync(join(tmpdir(), 'ruleta-app-'));
+});
+afterEach(() => {
+  for (const a of abiertas.splice(0)) a.cerrar();
+  rmSync(raiz, { recursive: true, force: true });
+});
+
+describe('primer arranque', () => {
+  it('crea las carpetas, carga las 206 canciones y deja una partida vacía de 4 equipos', () => {
+    const a = abrir();
+    for (const c of ['copias', 'fotos', 'musica', 'registros']) expect(existsSync(join(raiz, c)), c).toBe(true);
+    expect(a.catalogo.contar()).toBe(206);
+    expect(a.juego.partida.estado.fase).toBe('INICIO');
+    expect(a.juego.partida.estado.equipos.map((e) => e.nombre)).toEqual(['Equipo 1', 'Equipo 2', 'Equipo 3', 'Equipo 4']);
+    expect(a.partidaEnCurso()).toBe(false);
+  });
+});
+
+describe('continuar', () => {
+  it('al reabrir continúa la última partida en el mismo punto', () => {
+    const a = abrir();
+    control(a, { tipo: 'empezar' });
+    control(a, { tipo: 'girar' });
+    const antes = JSON.stringify(a.juego.partida.estado);
+    const codigo = a.juego.sesion.codigo;
+    a.cerrar();
+
+    const b = abrir();
+    expect(JSON.stringify(b.juego.partida.estado)).toBe(antes);
+    expect(b.juego.sesion.codigo).toBe(codigo);
+    expect(b.partidaEnCurso()).toBe(true);
+    expect(b.catalogo.contar()).toBe(206); // no se vuelve a sembrar
+  });
+});
+
+describe('partida nueva', () => {
+  it('guarda antes una copia, cambia el código y avisa al servidor', async () => {
+    const a = abrir();
+    let avisos = 0;
+    a.alCambiarJuego = () => avisos++;
+    const codigoViejo = a.juego.sesion.codigo;
+    expect(await a.nuevaPartida(['Rojos', 'Azules', 'Verdes'])).toEqual({ ok: true });
+    expect(avisos).toBe(1);
+    expect(a.juego.sesion.codigo).not.toBe(codigoViejo);
+    expect(a.juego.partida.estado.equipos.map((e) => e.nombre)).toEqual(['Rojos', 'Azules', 'Verdes']);
+    expect(a.listarCopias().map((c) => c.nombre).some((nombre) => nombre.includes('inicio-partida'))).toBe(true);
+  });
+  it('usa solo las canciones activas', async () => {
+    const a = abrir();
+    for (const c of a.catalogo.listar().slice(0, 150)) a.catalogo.activar(c.id, false);
+    await a.nuevaPartida(['A', 'B']);
+    expect(a.juego.partida.estado.canciones).toHaveLength(56);
+  });
+  it('mezcla los ajustes recibidos con los de por defecto', async () => {
+    const a = abrir();
+    await a.nuevaPartida(['A', 'B'], { rondas: 2, pruebas: { artista: { activa: false, puntos: 3, segundos: 40 } } as never });
+    const c = a.juego.partida.estado.config;
+    expect(c.rondas).toBe(2);
+    expect(c.pruebas.artista).toEqual({ activa: false, puntos: 3, segundos: 40 });
+    expect(c.pruebas.titulo).toEqual({ activa: true, puntos: 1, segundos: 20 });
+  });
+  it('rechaza equipos y ajustes no válidos sin tocar la partida actual', async () => {
+    const a = abrir();
+    const codigo = a.juego.sesion.codigo;
+    for (const equipos of [['Solo uno'], ['A', ''], ['A', 7], 'no es lista', undefined, Array.from({ length: 9 }, (_, i) => `E${i}`)]) {
+      expect((await a.nuevaPartida(equipos)).ok, JSON.stringify(equipos)).toBe(false);
+    }
+    expect((await a.nuevaPartida(['A', 'B'], { rondas: 0 })).ok).toBe(false);
+    expect((await a.nuevaPartida(['A', 'B'], { rondas: 31 })).ok).toBe(false);
+    expect(a.juego.sesion.codigo).toBe(codigo);
+  });
+  it('falla con claridad si no hay canciones suficientes', async () => {
+    const a = abrir();
+    for (const c of a.catalogo.listar()) a.catalogo.activar(c.id, false);
+    const r = await a.nuevaPartida(['A', 'B']);
+    expect(!r.ok && r.error).toMatch(/canciones/);
+  });
+});
+
+describe('copias y restauración', () => {
+  it('restaurar devuelve la partida a como estaba en la copia y guarda antes lo actual', async () => {
+    const a = abrir();
+    control(a, { tipo: 'empezar' });
+    const copia = await a.hacerCopia();
+    const fasesAntes = a.juego.partida.estado.fase;
+    control(a, { tipo: 'girar' });
+    control(a, { tipo: 'empezarPrueba' });
+    expect(a.juego.partida.estado.fase).toBe('PRUEBA');
+    let avisos = 0;
+    a.alCambiarJuego = () => avisos++;
+
+    expect(await a.restaurar(copia.nombre)).toEqual({ ok: true });
+    expect(a.juego.partida.estado.fase).toBe(fasesAntes);
+    expect(avisos).toBe(1);
+    expect(a.listarCopias().some((c) => c.nombre.includes('antes-de-restaurar'))).toBe(true);
+    // Se puede seguir jugando tras restaurar.
+    control(a, { tipo: 'girar' });
+    expect(a.juego.partida.estado.fase).toBe('GIRANDO');
+  });
+  it('solo restaura copias de la carpeta: nada de rutas ni nombres inventados', async () => {
+    const a = abrir();
+    await a.hacerCopia();
+    writeFileSync(join(raiz, 'fuera.sqlite'), 'basura');
+    for (const nombre of ['../fuera.sqlite', join(raiz, 'fuera.sqlite'), 'noexiste.sqlite', '', 42, null]) {
+      expect((await a.restaurar(nombre)).ok, String(nombre)).toBe(false);
+    }
+    expect(a.juego.partida.estado.fase).toBe('INICIO'); // sigue todo igual
+  });
+  it('una copia corrupta no estropea la partida actual', async () => {
+    const a = abrir();
+    control(a, { tipo: 'empezar' });
+    writeFileSync(join(raiz, 'copias', 'ruleta-99999999-000000-000-rota.sqlite'), 'esto no es sqlite');
+    expect((await a.restaurar('ruleta-99999999-000000-000-rota.sqlite')).ok).toBe(false);
+    expect(a.juego.partida.estado.fase).toBe('TURNO');
+  });
+});
+
+describe('borrar todos los datos', () => {
+  it('borra la base, las fotos y las copias, pero deja la música del usuario', async () => {
+    const a = abrir();
+    control(a, { tipo: 'empezar' });
+    await a.hacerCopia();
+    writeFileSync(join(raiz, 'fotos', 'ana.jpg'), 'foto');
+    writeFileSync(join(raiz, 'musica', 'cancion.mp3'), 'audio');
+    a.catalogo.anadir({ titulo: 'Zzz Título Propio', artista: 'Yo', anio: 2000 });
+
+    expect(await a.borrarTodo()).toEqual({ ok: true });
+
+    expect(existsSync(join(raiz, 'fotos', 'ana.jpg'))).toBe(false);
+    expect(readdirSync(join(raiz, 'copias'))).toEqual([]);
+    expect(readFileSync(join(raiz, 'musica', 'cancion.mp3'), 'utf8')).toBe('audio');
+    expect(a.catalogo.contar()).toBe(206); // lista inicial de nuevo, sin la canción propia
+    expect(a.catalogo.listar('Zzz Título Propio')).toEqual([]);
+    expect(a.juego.partida.estado.fase).toBe('INICIO');
+  });
+});

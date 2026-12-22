@@ -3,7 +3,8 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import type { AddressInfo } from 'node:net';
 import type { WebSocket } from 'ws';
 import { azarConSemilla } from '../juego';
-import { validarAccion, validarIdAccion, validarIntento, esObjeto, esTexto } from './entradas';
+import type { Aplicacion } from './aplicacion';
+import { validarAccion, validarConfigParcial, validarIdAccion, validarIdNumerico, validarIntento, esObjeto, esTexto } from './entradas';
 import type { Juego } from './juego';
 import { MAX_JUGADORES_POR_EQUIPO } from './sala';
 import { Limitador, codigoCoincide, direccionesLocales, hostValido, hostsPermitidos, origenValido } from './seguridad';
@@ -16,7 +17,10 @@ import { Limitador, codigoCoincide, direccionesLocales, hostValido, hostsPermiti
  */
 
 export interface OpcionesServidores {
-  obtenerJuego: () => Juego;
+  /** Partida actual. Se puede omitir si se da `aplicacion`. */
+  obtenerJuego?: () => Juego;
+  /** La aplicación completa: activa las rutas de canciones, partida nueva, copias y borrado. */
+  aplicacion?: Aplicacion;
   /** IPs locales que se aceptan como `Host` en el puerto de jugadores. */
   ips?: () => string[];
   puertoControl?: number;
@@ -35,6 +39,9 @@ export interface Servidores {
   juegoCambiado: () => void;
   cerrar: () => Promise<void>;
 }
+
+/** Las mismas opciones, con `obtenerJuego` ya resuelto. */
+type OpcionesInternas = Omit<OpcionesServidores, 'obtenerJuego'> & { obtenerJuego: () => Juego };
 
 const CIERRE_CODIGO_ANTIGUO = 4410;
 const CIERRE_NO_AUTORIZADO = 4403;
@@ -76,7 +83,7 @@ async function crearBase(permitidos: () => Set<string>): Promise<FastifyInstance
 // ---------- Servidor de jugadores (red local) ----------
 
 async function crearAppJugadores(
-  opciones: OpcionesServidores,
+  opciones: OpcionesInternas,
   moviles: Map<WebSocket, string>,
 ): Promise<FastifyInstance> {
   const ips = opciones.ips ?? direccionesLocales;
@@ -179,7 +186,7 @@ async function crearAppJugadores(
 // ---------- Servidor de Control y Pantalla (solo este Mac) ----------
 
 async function crearAppControl(
-  opciones: OpcionesServidores,
+  opciones: OpcionesInternas,
   pantallas: Set<WebSocket>,
   controles: Set<WebSocket>,
 ): Promise<FastifyInstance> {
@@ -258,6 +265,8 @@ async function crearAppControl(
     return { ok: true };
   });
 
+  if (opciones.aplicacion) registrarGestion(app, opciones.aplicacion);
+
   app.post('/api/control/salir', async () => {
     // Se responde antes de cerrar para que el navegador reciba la confirmación.
     setImmediate(() => opciones.alSalir?.());
@@ -265,6 +274,85 @@ async function crearAppControl(
   });
 
   return app;
+}
+
+// ---------- Canciones, partida nueva, copias y borrado (necesitan la Aplicación) ----------
+
+/** Cuerpo grande: una lista pegada de 200 canciones ocupa unos 15 KB. */
+const LIMITE_IMPORTAR = 512 * 1024;
+
+function registrarGestion(app: FastifyInstance, aplicacion: Aplicacion): void {
+  const mala = (reply: FastifyReply) => reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
+
+  app.get('/api/control/canciones', async (req) => {
+    const { buscar } = req.query as { buscar?: unknown };
+    return { ok: true, total: aplicacion.catalogo.contar(), canciones: aplicacion.catalogo.listar(typeof buscar === 'string' ? buscar.slice(0, 100) : '') };
+  });
+  app.post('/api/control/canciones/anadir', async (req, reply) => {
+    if (!esObjeto(req.body)) return mala(reply);
+    return responder(reply, aplicacion.catalogo.anadir(req.body as { titulo: unknown; artista: unknown; anio: unknown; enlace?: unknown }));
+  });
+  app.post('/api/control/canciones/editar', async (req, reply) => {
+    const id = esObjeto(req.body) ? validarIdNumerico(req.body.id) : null;
+    if (id === null || !esObjeto(req.body)) return mala(reply);
+    return responder(reply, aplicacion.catalogo.editar(id, req.body as { titulo: unknown; artista: unknown; anio: unknown; enlace?: unknown }));
+  });
+  app.post('/api/control/canciones/activar', async (req, reply) => {
+    const id = esObjeto(req.body) ? validarIdNumerico(req.body.id) : null;
+    if (id === null || !esObjeto(req.body) || typeof req.body.activa !== 'boolean') return mala(reply);
+    return responder(reply, aplicacion.catalogo.activar(id, req.body.activa) ? { ok: true } : { ok: false, error: 'Esa canción no existe.' });
+  });
+  app.post('/api/control/canciones/borrar', async (req, reply) => {
+    const id = esObjeto(req.body) ? validarIdNumerico(req.body.id) : null;
+    if (id === null) return mala(reply);
+    return responder(reply, aplicacion.catalogo.borrar(id) ? { ok: true } : { ok: false, error: 'Esa canción no existe.' });
+  });
+  app.post('/api/control/canciones/previsualizar', { bodyLimit: LIMITE_IMPORTAR }, async (req, reply) => {
+    if (!esObjeto(req.body) || typeof req.body.texto !== 'string') return mala(reply);
+    return { ok: true, ...aplicacion.catalogo.previsualizar(req.body.texto) };
+  });
+  app.post('/api/control/canciones/importar', { bodyLimit: LIMITE_IMPORTAR }, async (req, reply) => {
+    if (!esObjeto(req.body) || typeof req.body.texto !== 'string') return mala(reply);
+    return { ok: true, ...aplicacion.catalogo.importar(req.body.texto) };
+  });
+  app.get('/api/control/canciones/exportar', async (req, reply) => {
+    const { formato } = req.query as { formato?: unknown };
+    if (formato !== 'csv' && formato !== 'texto') return mala(reply);
+    const extension = formato === 'csv' ? 'csv' : 'txt';
+    return reply
+      .header('content-type', `text/${formato === 'csv' ? 'csv' : 'plain'}; charset=utf-8`)
+      .header('content-disposition', `attachment; filename="canciones.${extension}"`)
+      .header('x-content-type-options', 'nosniff')
+      .send(aplicacion.catalogo.exportar(formato));
+  });
+  /** La URL de Spotify la construye el servidor a partir de la canción: el navegador no aporta ninguna. */
+  app.get('/api/control/canciones/spotify', async (req, reply) => {
+    const id = validarIdNumerico(Number((req.query as { id?: unknown }).id));
+    const url = id === null ? null : aplicacion.catalogo.urlSpotify(id);
+    return url === null ? reply.code(404).send({ ok: false, error: 'Esa canción no existe.' }) : { ok: true, url };
+  });
+
+  app.get('/api/control/partida/info', async () => ({ ok: true, enCurso: aplicacion.partidaEnCurso() }));
+  app.post('/api/control/partida/nueva', async (req, reply) => {
+    if (!esObjeto(req.body)) return mala(reply);
+    const config = validarConfigParcial(req.body.config);
+    if (config === null) return mala(reply);
+    return responder(reply, await aplicacion.nuevaPartida(req.body.equipos, config));
+  });
+
+  app.get('/api/control/copias', async () => ({ ok: true, copias: aplicacion.listarCopias() }));
+  app.post('/api/control/copias/crear', async () => ({ ok: true, copia: await aplicacion.hacerCopia() }));
+  app.post('/api/control/copias/restaurar', async (req, reply) => {
+    if (!esObjeto(req.body)) return mala(reply);
+    return responder(reply, await aplicacion.restaurar(req.body.nombre));
+  });
+  /** Borrar es irreversible: hay que escribir la palabra exacta. */
+  app.post('/api/control/borrar-todo', async (req, reply) => {
+    if (!esObjeto(req.body) || req.body.confirmacion !== 'BORRAR') {
+      return reply.code(400).send({ ok: false, error: 'Escribe BORRAR para confirmar.' });
+    }
+    return responder(reply, await aplicacion.borrarTodo());
+  });
 }
 
 // ---------- Arranque ----------
@@ -282,7 +370,12 @@ async function escucharEnPuertoLibre(app: FastifyInstance, host: string, inicial
   throw new Error(`No se encontró un puerto libre a partir del ${inicial}.`);
 }
 
-export async function iniciarServidores(opciones: OpcionesServidores): Promise<Servidores> {
+export async function iniciarServidores(entrada: OpcionesServidores): Promise<Servidores> {
+  const aplicacion = entrada.aplicacion;
+  const obtenerJuego = entrada.obtenerJuego ?? (aplicacion ? () => aplicacion.juego : undefined);
+  if (!obtenerJuego) throw new Error('Hace falta `obtenerJuego` o `aplicacion`.');
+  const opciones: OpcionesInternas = { ...entrada, obtenerJuego };
+
   const moviles = new Map<WebSocket, string>();
   const pantallas = new Set<WebSocket>();
   const controles = new Set<WebSocket>();
@@ -312,7 +405,7 @@ export async function iniciarServidores(opciones: OpcionesServidores): Promise<S
     opciones.puertoJugadores ?? 4000,
   );
 
-  return {
+  const servidores: Servidores = {
     puertoControl,
     puertoJugadores,
     juegoCambiado: () => {
@@ -330,4 +423,6 @@ export async function iniciarServidores(opciones: OpcionesServidores): Promise<S
       await appControl.close();
     },
   };
+  if (aplicacion) aplicacion.alCambiarJuego = servidores.juegoCambiado;
+  return servidores;
 }
