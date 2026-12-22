@@ -10,7 +10,22 @@
     "exactOptionalPropertyTypes": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ]
   },
-  "include": ["juego", "servidor", "pruebas"]
+  "include": [
+    "juego",
+    "servidor",
+    "pruebas",
+    "app",
+    "scripts",
+    "vite.*.ts"
+  ]
 }

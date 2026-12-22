@@ -7,7 +7,12 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "tipos": "tsc --noEmit"
+    "tipos": "tsc --noEmit",
+    "build": "npm run build:servidor && npm run build:control && npm run build:jugador",
+    "build:servidor": "vite build --config vite.servidor.config.ts",
+    "build:control": "vite build --config vite.control.config.ts",
+    "build:jugador": "vite build --config vite.jugador.config.ts",
+    "start": "node dist/servidor/main.js"
   },
   "devDependencies": {
     "@types/node": "^25.9.13",
@@ -24,6 +29,8 @@
   "dependencies": {
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
     "fastify": "^5.12.10",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
