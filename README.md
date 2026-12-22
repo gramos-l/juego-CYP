@@ -4,8 +4,13 @@ Juego musical por equipos para la boda de Carmencita y Pepe. Se ejecuta
 entero en un MacBook: el Mac hace de servidor y los invitados juegan desde
 el movil escaneando un QR, por la wifi de casa. Sin nube ni cuentas.
 
-> Estado: **en desarrollo**. Ahora mismo el repositorio solo contiene la
-> configuracion inicial; todavia no hay codigo de la aplicacion.
+> Estado: **en desarrollo**. Fase 1 hecha: las reglas del juego (`juego/`)
+> como funciones puras con sus pruebas. Aun no hay servidor ni interfaz.
+
+## Comandos
+
+- `npm test`: ejecuta las pruebas de las reglas (Vitest)
+- `npm run tipos`: comprueba los tipos (TypeScript estricto)
 
 ## Como funciona
 
