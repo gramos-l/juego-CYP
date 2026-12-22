@@ -1,7 +1,7 @@
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { existsSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import QRCode from 'qrcode';
 import type { WebSocket } from 'ws';
@@ -9,6 +9,7 @@ import { azarConSemilla } from '../juego';
 import type { Aplicacion } from './aplicacion';
 import { validarAccion, validarConfigParcial, validarIdAccion, validarIdNumerico, validarIntento, esObjeto, esTexto } from './entradas';
 import type { Juego } from './juego';
+import { listarAudios, emparejar, rutaSegura, tipoDeAudio } from './musica';
 import { MAX_JUGADORES_POR_EQUIPO } from './sala';
 import { Red } from './red';
 import { Limitador, codigoCoincide, direccionesLocales, hostValido, hostsPermitidos, origenValido } from './seguridad';
@@ -398,6 +399,40 @@ function registrarGestion(app: FastifyInstance, aplicacion: Aplicacion): void {
       .header('x-content-type-options', 'nosniff')
       .send(aplicacion.catalogo.exportar(formato));
   });
+  // ---- Música propia ----
+  app.get('/api/control/musica', async () => {
+    const archivos = listarAudios(aplicacion.rutas.musica);
+    return { ok: true, carpeta: aplicacion.rutas.musica, archivos: archivos.length, conAudio: aplicacion.catalogo.listar().filter((c) => c.audio).length };
+  });
+  app.post('/api/control/musica/sincronizar', async () => {
+    const archivos = listarAudios(aplicacion.rutas.musica);
+    const { emparejadas, sinEmparejar } = emparejar(archivos, aplicacion.catalogo.listar());
+    aplicacion.catalogo.fijarAudios(emparejadas);
+    return { ok: true, carpeta: aplicacion.rutas.musica, archivos: archivos.length, emparejadas: emparejadas.size, sinEmparejar };
+  });
+  /** Audio de una canción. El nombre del archivo sale de la base y se comprueba contra la carpeta. */
+  app.get('/api/control/musica/audio', async (req, reply) => {
+    const id = validarIdNumerico(Number((req.query as { id?: unknown }).id));
+    const nombre = id === null ? null : aplicacion.catalogo.obtener(id)?.audio ?? null;
+    const ruta = nombre === null ? null : rutaSegura(aplicacion.rutas.musica, nombre);
+    const tipo = nombre === null ? null : tipoDeAudio(nombre);
+    if (ruta === null || tipo === null) return reply.code(404).send({ ok: false, error: 'Esa canción no tiene audio propio.' });
+    const total = statSync(ruta).size;
+    reply.header('accept-ranges', 'bytes').header('content-type', tipo).header('x-content-type-options', 'nosniff');
+    const rango = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
+    if (rango && (rango[1] !== '' || rango[2] !== '')) {
+      const inicio = rango[1] === '' ? Math.max(0, total - Number(rango[2])) : Number(rango[1]);
+      const fin = rango[1] === '' || rango[2] === '' ? total - 1 : Math.min(Number(rango[2]), total - 1);
+      if (inicio > fin || inicio >= total) return reply.code(416).header('content-range', `bytes */${total}`).send();
+      return reply
+        .code(206)
+        .header('content-range', `bytes ${inicio}-${fin}/${total}`)
+        .header('content-length', fin - inicio + 1)
+        .send(createReadStream(ruta, { start: inicio, end: fin }));
+    }
+    return reply.header('content-length', total).send(createReadStream(ruta));
+  });
+
   app.get('/api/control/boda', async () => ({ ok: true, canciones: aplicacion.boda.listar() }));
   app.post('/api/control/boda/apuntar', async (req, reply) => {
     if (!esObjeto(req.body)) return mala(reply);

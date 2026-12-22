@@ -169,6 +169,18 @@ export class Catalogo {
   }
 
   /** URL que abrirá Control en Spotify. La construye el servidor, nunca el navegador. */
+  /**
+   * Fija qué archivo de música propia tiene cada canción. Las canciones cuyo archivo ya no está
+   * quedan sin audio, para que la partida no cuente con él ni lo sirva.
+   */
+  fijarAudios(emparejadas: ReadonlyMap<number, string>): void {
+    enTransaccion(this.db, () => {
+      this.db.prepare('UPDATE canciones SET audio = NULL WHERE audio IS NOT NULL').run();
+      const poner = this.db.prepare('UPDATE canciones SET audio = ? WHERE id = ?');
+      for (const [id, archivo] of emparejadas) poner.run(archivo, id);
+    });
+  }
+
   urlSpotify(id: number): string | null {
     const c = this.obtener(id);
     return c ? enlaceSpotify(c) : null;

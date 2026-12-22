@@ -16,6 +16,33 @@ interface Vista {
   errores: Array<{ linea: number; texto: string; error: string }>;
 }
 
+function MusicaPropia({ avisar, alCambiar }: { avisar: (t: string) => void; alCambiar: () => void }) {
+  const [info, setInfo] = useState<{ carpeta: string; archivos: number; conAudio: number } | null>(null);
+  const [sin, setSin] = useState<string[]>([]);
+  useEffect(() => {
+    void obtener<{ carpeta: string; archivos: number; conAudio: number }>('/api/control/musica').then((r) => r.ok && setInfo(r));
+  }, []);
+  const buscar = async () => {
+    const r = await enviar<{ carpeta: string; archivos: number; emparejadas: number; sinEmparejar: string[] }>('/api/control/musica/sincronizar');
+    if (!r.ok) return avisar(r.error);
+    setInfo({ carpeta: r.carpeta, archivos: r.archivos, conAudio: r.emparejadas });
+    setSin(r.sinEmparejar);
+    avisar(`${r.emparejadas} canciones con audio de ${r.archivos} archivos.`);
+    alCambiar();
+  };
+  return (
+    <section className="tarjeta">
+      <h2 className="grande" style={{ fontSize: 24 }}>Música propia</h2>
+      <p className="nota">Copia tus archivos (mp3, m4a, wav, ogg, flac) a esta carpeta y nómbralos «Artista - Título.mp3» o «Título - Artista.mp3». Reproducirlos es opcional: sin audio, se usa el enlace de Spotify.</p>
+      {info && <p><code style={{ overflowWrap: 'anywhere' }}>{info.carpeta}</code><br />{info.archivos} archivos · {info.conAudio} canciones con audio</p>}
+      <button className="sec" onClick={() => void buscar()}>Buscar archivos de música</button>
+      {sin.length > 0 && (
+        <p className="aviso" role="status">No se han podido emparejar: {sin.join(', ')}. Revisa que el nombre coincida con una canción de la lista.</p>
+      )}
+    </section>
+  );
+}
+
 export function Canciones({ avisar }: { avisar: (t: string) => void }) {
   const [buscar, setBuscar] = useState('');
   const [lista, setLista] = useState<Cancion[]>([]);
@@ -118,6 +145,8 @@ export function Canciones({ avisar }: { avisar: (t: string) => void }) {
           {editando && <button type="button" className="sec" onClick={() => setEditando(null)}>Cancelar</button>}
         </form>
       </section>
+
+      <MusicaPropia avisar={avisar} alCambiar={() => void cargar()} />
 
       <section className="tarjeta">
         <h2 className="grande" style={{ fontSize: 24 }}>Importar</h2>

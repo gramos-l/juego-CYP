@@ -86,6 +86,25 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
     else avisar(r.error);
   };
 
+  const idCancion = datos.cancionOculta ? Number(datos.cancionOculta.id.replace(/^c/, '')) : null;
+  const [tieneAudio, setTieneAudio] = useState(false);
+  const [volumen, setVolumen] = useState(() => Number(localStorage.getItem('ruleta.musica.volumen') ?? '0.8'));
+  const reproductor = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    setTieneAudio(false);
+    if (idCancion === null) return;
+    let vivo = true;
+    // El audio solo se pide si la canción lo tiene; sin él, se queda el enlace de Spotify.
+    void fetch(`/api/control/musica/audio?id=${idCancion}`, { method: 'GET', headers: { range: 'bytes=0-0' } }).then((r) => vivo && setTieneAudio(r.status === 200 || r.status === 206));
+    return () => {
+      vivo = false;
+    };
+  }, [idCancion]);
+  useEffect(() => {
+    if (reproductor.current) reproductor.current.volume = volumen;
+    localStorage.setItem('ruleta.musica.volumen', String(volumen));
+  }, [volumen, tieneAudio]);
+
   const ultimos = cuenta.corriendo && cuenta.segundos >= 1 && cuenta.segundos <= 5;
 
   return (
@@ -140,6 +159,12 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
                 <button className="sec peque" onClick={() => void hacer({ tipo: 'cambiarCancion' })}>Cambiar canción</button>
               )}
             </div>
+            {tieneAudio && idCancion !== null && (
+              <div className="fila">
+                <audio ref={reproductor} controls preload="none" src={`/api/control/musica/audio?id=${idCancion}`} aria-label="Audio propio de la canción" style={{ flex: '1 1 200px' }} />
+                <label className="fila">Volumen<input type="range" min={0} max={1} step={0.05} value={volumen} onChange={(e) => setVolumen(Number(e.target.value))} style={{ width: 90 }} /></label>
+              </div>
+            )}
             <p className="nota">Spotify puede enseñar el título: déjalo en la pantalla del Mac, no en la tele.</p>
           </div>
         )}
