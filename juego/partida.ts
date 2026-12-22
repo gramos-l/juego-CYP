@@ -182,7 +182,9 @@ function elegirCancion(estado: Estado, azar: Azar, excluirId: string | null): { 
   }
   if (pool.length === 0) return 'No quedan canciones disponibles.';
 
-  const cancion = elegir(pool, azar);
+  // Con la opción activa se agotan primero las que se pueden poner con un clic.
+  const preferidas = estado.config.priorizarPreferidas ? pool.filter((c) => c.preferida === true) : [];
+  const cancion = elegir(preferidas.length > 0 ? preferidas : pool, azar);
   return { estado: { ...estado, usadas: [...usadas, cancion.id], rebarajadas }, cancion };
 }
 

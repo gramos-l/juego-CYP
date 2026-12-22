@@ -45,6 +45,18 @@ export const MIGRACIONES: readonly string[] = [
     PRIMARY KEY (partida_id, id)
   );
   `,
+  `
+  CREATE TABLE canciones (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    titulo  TEXT    NOT NULL,
+    artista TEXT    NOT NULL,
+    anio    INTEGER NOT NULL CHECK (anio BETWEEN 1900 AND 2100),
+    enlace  TEXT,
+    audio   TEXT,
+    activa  INTEGER NOT NULL DEFAULT 1 CHECK (activa IN (0, 1)),
+    clave   TEXT    NOT NULL UNIQUE
+  );
+  `,
 ];
 
 export const VERSION_ESQUEMA = MIGRACIONES.length;

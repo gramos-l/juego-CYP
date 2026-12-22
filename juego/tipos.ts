@@ -9,6 +9,8 @@ export interface Cancion {
   titulo: string;
   artista: string;
   anio: number;
+  /** Tiene enlace directo o audio propio. Solo se usa si `Config.priorizarPreferidas` está activo. */
+  preferida?: boolean;
 }
 
 export interface AjustePrueba {
@@ -23,6 +25,8 @@ export interface Config {
   robo: boolean;
   puntosRobo: number;
   segundosRobo: number;
+  /** Elegir antes las canciones con enlace directo o audio propio, mientras queden. */
+  priorizarPreferidas?: boolean;
 }
 
 export interface Equipo {
