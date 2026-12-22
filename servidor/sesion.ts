@@ -125,6 +125,11 @@ export class Sesion {
     return new Sesion(db, fila.id, fila.codigo, partida, vistas, filas.length, opciones.semilla ?? semillaAleatoria);
   }
 
+  /** ¿Ya se aplicó una acción con este id? */
+  haVisto(id: string): boolean {
+    return this.vistas.has(id);
+  }
+
   /**
    * Aplica una acción y la guarda. Si el id ya se vio (doble pulsación, reintento tras
    * perder la wifi), no se aplica otra vez y se devuelve el estado actual.
