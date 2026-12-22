@@ -42,6 +42,27 @@ export async function crearCopia(
 }
 
 /**
+ * Copia síncrona con `VACUUM INTO` (coherente también con la base en uso). Se usa antes de
+ * migrar, donde no se puede esperar a una promesa. Devuelve la ruta de la copia.
+ */
+export function crearCopiaSincrona(db: DatabaseSync, carpeta: string, etiqueta: string, ahora: Date = new Date()): string {
+  mkdirSync(carpeta, { recursive: true });
+  const destino = join(carpeta, `ruleta-${marcaDeTiempo(ahora)}-${etiqueta}.sqlite`);
+  db.prepare('VACUUM INTO ?').run(destino);
+  for (const vieja of listarCopias(carpeta).slice(COPIAS_A_CONSERVAR)) rmSync(vieja);
+  return destino;
+}
+
+/** Abre la base y, si hay que migrarla, guarda antes una copia. */
+export function abrirBdConCopias(ruta: string, carpetaCopias: string): DatabaseSync {
+  return abrirBd(ruta, {
+    copiaPrevia: (db, version) => {
+      crearCopiaSincrona(db, carpetaCopias, `antes-de-migrar-v${version}`);
+    },
+  });
+}
+
+/**
  * Restaura una copia sobre la base. La base no puede estar abierta: antes de sobrescribirla
  * se guarda una copia del estado actual (etiqueta `antes-de-restaurar`).
  * Devuelve la ruta de esa copia de seguridad previa, o null si la base aún no existía.

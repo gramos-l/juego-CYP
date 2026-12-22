@@ -12,7 +12,7 @@ export function carpetaDatos(): string {
  * Migraciones con versión. Cada elemento lleva de la versión N a la N+1.
  * Nunca se edita una ya publicada: se añade otra al final.
  */
-const MIGRACIONES: readonly string[] = [
+export const MIGRACIONES: readonly string[] = [
   `
   CREATE TABLE partidas (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -30,6 +30,19 @@ const MIGRACIONES: readonly string[] = [
     semilla    INTEGER NOT NULL,
     PRIMARY KEY (partida_id, n),
     UNIQUE (partida_id, id_cliente)
+  );
+  `,
+  `
+  ALTER TABLE partidas ADD COLUMN codigo TEXT NOT NULL DEFAULT '';
+  ALTER TABLE partidas ADD COLUMN entrada_abierta INTEGER NOT NULL DEFAULT 1;
+  CREATE TABLE jugadores (
+    partida_id INTEGER NOT NULL REFERENCES partidas(id) ON DELETE CASCADE,
+    id         TEXT    NOT NULL,
+    nombre     TEXT    NOT NULL,
+    equipo_id  TEXT    NOT NULL,
+    con_movil  INTEGER NOT NULL DEFAULT 1,
+    creado     TEXT    NOT NULL,
+    PRIMARY KEY (partida_id, id)
   );
   `,
 ];

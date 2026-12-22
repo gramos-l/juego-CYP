@@ -28,6 +28,7 @@ export type Salida =
 
 interface FilaPartida {
   id: number;
+  codigo: string;
   equipos: string;
   canciones: string;
   config: string;
@@ -43,6 +44,16 @@ interface FilaAccion {
 export interface OpcionesSesion {
   /** Genera la semilla de cada acción. Se sustituye en las pruebas. */
   semilla?: () => number;
+  /** Genera el código de sala. Se sustituye en las pruebas. */
+  codigo?: () => string;
+}
+
+const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I
+
+/** Código corto para escribir a mano. Cambia con cada partida nueva. */
+export function codigoAleatorio(longitud = 4): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(longitud));
+  return Array.from(bytes, (b) => ALFABETO_CODIGO[b % ALFABETO_CODIGO.length]).join('');
 }
 
 const semillaAleatoria = (): number => Math.floor(Math.random() * 0x1_0000_0000);
@@ -51,6 +62,7 @@ export class Sesion {
   private constructor(
     private readonly db: DatabaseSync,
     readonly partidaId: number,
+    readonly codigo: string,
     private actual: Partida,
     private readonly vistas: Set<string>,
     private siguienteN: number,
@@ -72,14 +84,15 @@ export class Sesion {
     const creada = crearPartida(equipos, canciones, config);
     if (!creada.ok) return creada;
 
+    const codigo = (opciones.codigo ?? codigoAleatorio)();
     const id = enTransaccion(db, () => {
-      // Solo hay una partida activa: las anteriores quedan guardadas, pero archivadas por antigüedad.
+      // La partida activa es la más reciente; las anteriores quedan guardadas.
       const r = db
-        .prepare('INSERT INTO partidas (creada, equipos, canciones, config) VALUES (?, ?, ?, ?)')
-        .run(new Date().toISOString(), JSON.stringify(equipos), JSON.stringify(canciones), JSON.stringify(config));
+        .prepare('INSERT INTO partidas (creada, equipos, canciones, config, codigo) VALUES (?, ?, ?, ?, ?)')
+        .run(new Date().toISOString(), JSON.stringify(equipos), JSON.stringify(canciones), JSON.stringify(config), codigo);
       return Number(r.lastInsertRowid);
     });
-    return { ok: true, sesion: new Sesion(db, id, creada.partida, new Set(), 0, opciones.semilla ?? semillaAleatoria) };
+    return { ok: true, sesion: new Sesion(db, id, codigo, creada.partida, new Set(), 0, opciones.semilla ?? semillaAleatoria) };
   }
 
   /** Reconstruye la última partida guardada, o devuelve null si no hay ninguna. */
@@ -109,7 +122,7 @@ export class Sesion {
       partida = paso.partida;
       vistas.add(f.id_cliente);
     }
-    return new Sesion(db, fila.id, partida, vistas, filas.length, opciones.semilla ?? semillaAleatoria);
+    return new Sesion(db, fila.id, fila.codigo, partida, vistas, filas.length, opciones.semilla ?? semillaAleatoria);
   }
 
   /**
