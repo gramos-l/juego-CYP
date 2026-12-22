@@ -1,1 +1,443 @@
-document.getElementById('raiz')!.textContent = 'jugador';
+import { StrictMode, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Respuesta } from '../../juego';
+import type { MensajeJugador } from '../../servidor/juego';
+import '../compartido/estilos.css';
+import { LineaTemporal, Marcador } from '../compartido/componentes';
+import { colorDeEquipo } from '../compartido/equipos';
+import { idAleatorio, urlWs, useConexion } from '../compartido/conexion';
+import { DECADAS, INFO_PRUEBA, nombreDecada } from '../compartido/pruebas';
+import { useCuenta } from '../compartido/tiempo';
+
+/*
+ * Página del móvil. Va por HTTP normal: nada de HTTPS, PWA, cámara en directo ni portapapeles moderno.
+ * Solo guarda el identificador para volver a entrar (y el nombre para rellenar el formulario).
+ */
+
+const CLAVE = 'ruleta.movil';
+
+interface Guardado {
+  id: string;
+  codigo: string;
+  nombre: string;
+  unido: boolean;
+}
+
+function leerGuardado(): Guardado {
+  let g: Partial<Guardado> = {};
+  try {
+    g = JSON.parse(localStorage.getItem(CLAVE) ?? '{}') as Partial<Guardado>;
+  } catch {
+    /* datos corruptos: se empieza de cero */
+  }
+  const codigoUrl = new URLSearchParams(location.search).get('c')?.trim().toUpperCase();
+  const id = typeof g.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(g.id) ? g.id : idAleatorio();
+  const mismoCodigo = !codigoUrl || codigoUrl === g.codigo;
+  return { id, codigo: codigoUrl ?? g.codigo ?? '', nombre: g.nombre ?? '', unido: mismoCodigo && g.unido === true };
+}
+
+const guardar = (g: Guardado) => localStorage.setItem(CLAVE, JSON.stringify(g));
+
+type Estilo = CSSProperties & { '--t'?: string };
+
+// ---------- Entrada ----------
+
+interface InfoSala {
+  entradaAbierta: boolean;
+  maxPorEquipo: number;
+  equipos: { id: string; nombre: string; personas: number }[];
+}
+
+function Entrada({ inicial, alUnirse }: { inicial: Guardado; alUnirse: (g: Guardado) => void }) {
+  const [codigo, setCodigo] = useState(inicial.codigo);
+  const [nombre, setNombre] = useState(inicial.nombre);
+  const [equipoId, setEquipoId] = useState<string | null>(null);
+  const [sala, setSala] = useState<InfoSala | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    if (codigo.trim().length < 4) {
+      setSala(null);
+      return;
+    }
+    let activo = true;
+    const espera = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/sala?codigo=${encodeURIComponent(codigo.trim())}`);
+        const datos = (await r.json()) as InfoSala & { ok: boolean; error?: string };
+        if (!activo) return;
+        if (datos.ok) {
+          setSala(datos);
+          setError(null);
+        } else {
+          setSala(null);
+          setError(r.status === 429 ? 'Demasiados intentos. Espera un momento.' : 'Ese código no es correcto.');
+        }
+      } catch {
+        if (activo) setError('No se puede conectar. ¿Estás en la misma wifi que el Mac?');
+      }
+    }, 300);
+    return () => {
+      activo = false;
+      clearTimeout(espera);
+    };
+  }, [codigo]);
+
+  const unirse = async () => {
+    if (!equipoId) return;
+    setEnviando(true);
+    setError(null);
+    try {
+      const r = await fetch('/api/unirse', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ codigo: codigo.trim(), jugadorId: inicial.id, nombre, equipoId }),
+      });
+      const datos = (await r.json()) as { ok: boolean; error?: string };
+      if (!datos.ok) {
+        setError(datos.error ?? 'No se pudo entrar.');
+        return;
+      }
+      alUnirse({ id: inicial.id, codigo: codigo.trim().toUpperCase(), nombre: nombre.trim(), unido: true });
+    } catch {
+      setError('No se puede conectar. ¿Estás en la misma wifi que el Mac?');
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <main style={{ maxWidth: 480, margin: '0 auto', padding: 16, display: 'grid', gap: 16 }}>
+      <h1>La ruleta de Carmencita y Pepe</h1>
+      <form
+        className="tarjeta"
+        style={{ display: 'grid', gap: 14 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void unirse();
+        }}
+      >
+        <label>
+          Código de la sala
+          <input value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} maxLength={8} autoCapitalize="characters" autoComplete="off" inputMode="text" aria-describedby="ayuda-codigo" />
+        </label>
+        <p id="ayuda-codigo" className="nota">Sale en la tele, debajo del QR.</p>
+
+        <label>
+          Tu nombre
+          <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={30} autoComplete="given-name" required />
+        </label>
+
+        {sala && !sala.entradaAbierta && <p className="aviso" role="alert">La entrada está cerrada. Pídele al DJ que la abra.</p>}
+        {sala && (
+          <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+            <legend style={{ fontWeight: 600, marginBottom: 6 }}>Elige tu equipo</legend>
+            {sala.equipos.map((e) => {
+              const lleno = e.personas >= sala.maxPorEquipo;
+              const estilo: Estilo = { '--t': colorDeEquipo(e.id).fondo };
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  aria-pressed={equipoId === e.id}
+                  disabled={lleno}
+                  onClick={() => setEquipoId(e.id)}
+                  style={{ ...estilo, background: 'var(--t)', justifyContent: 'space-between' }}
+                >
+                  <span>{e.nombre}</span>
+                  <span>{lleno ? 'Completo' : `${e.personas} ${e.personas === 1 ? 'persona' : 'personas'}`}</span>
+                </button>
+              );
+            })}
+          </fieldset>
+        )}
+
+        {error && <p className="aviso" role="alert">{error}</p>}
+        <button type="submit" disabled={!sala?.entradaAbierta || !equipoId || nombre.trim() === '' || enviando}>
+          {enviando ? 'Entrando…' : 'Entrar a jugar'}
+        </button>
+      </form>
+    </main>
+  );
+}
+
+// ---------- Partida ----------
+
+function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 'nueva' | 'fuera') => void }) {
+  const pendientes = useRef(new Map<string, (error: string | null) => void>());
+  const [aviso, setAviso] = useState<string | null>(null);
+  const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const mostrarAviso = useCallback((texto: string) => {
+    setAviso(texto);
+    clearTimeout(temporizador.current);
+    temporizador.current = setTimeout(() => setAviso(null), 3500);
+  }, []);
+
+  const { datos, recibidoEn, conectado, cierre, enviar } = useConexion<MensajeJugador>(
+    urlWs('/ws/jugador', { id: guardado.id, codigo: guardado.codigo }),
+    (m) => {
+      if (m.tipo === 'resultado' && typeof m.id === 'string') {
+        const fin = pendientes.current.get(m.id);
+        pendientes.current.delete(m.id);
+        fin?.(m.ok === true ? null : String(m.error ?? 'No se pudo.'));
+      } else if (m.tipo === 'error') {
+        mostrarAviso(String(m.error ?? 'Error'));
+      }
+    },
+  );
+
+  useEffect(() => {
+    if (cierre === 4410) alSalir('nueva');
+    if (cierre === 4403) alSalir('fuera');
+  }, [cierre, alSalir]);
+
+  /** Manda una intención. Cuenta la primera pulsación: el servidor decide y avisa si llegó tarde. */
+  const intentar = useCallback(
+    (intento: Record<string, unknown>) => {
+      const id = idAleatorio(8);
+      if (!enviar({ tipo: 'intento', id, intento })) {
+        mostrarAviso('Sin conexión. Reintentando…');
+        return;
+      }
+      navigator.vibrate?.(30);
+      pendientes.current.set(id, (error) => error && mostrarAviso(error));
+    },
+    [enviar, mostrarAviso],
+  );
+
+  const cuenta = useCuenta(datos?.reloj, recibidoEn);
+  if (!datos) return <main style={{ padding: 16 }}><p role="status">Conectando…</p></main>;
+
+  const miEquipo = datos.equipos.find((e) => e.id === datos.miEquipoId);
+  const colorMio = colorDeEquipo(datos.miEquipoId);
+  const enTurno = datos.equipos.find((e) => e.id === datos.equipoEnTurnoId);
+  const info = datos.prueba ? INFO_PRUEBA[datos.prueba] : null;
+  const ultimos = cuenta.corriendo && cuenta.segundos <= 5 && cuenta.segundos > 0;
+
+  return (
+    <div style={{ minHeight: '100dvh' }}>
+      <header style={{ background: colorMio.fondo, color: colorMio.tinta, padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div>
+          <b>{miEquipo?.nombre}</b>
+          <div className="nota">{guardado.nombre}</div>
+        </div>
+        <div className="nota" aria-live="polite">{datos.fase === 'INICIO' ? 'Esperando' : `Ronda ${datos.ronda}/${datos.totalRondas}`}</div>
+      </header>
+
+      {!conectado && <p className="aviso" role="status" style={{ margin: 12 }}>Sin conexión. Reconectando…</p>}
+      {aviso && <p className="aviso info" role="alert" style={{ margin: 12 }}>{aviso}</p>}
+
+      <main style={{ padding: 16, display: 'grid', gap: 16, maxWidth: 560, margin: '0 auto' }}>
+        {datos.fase === 'INICIO' && (
+          <section className="tarjeta centro" style={{ display: 'grid', gap: 8 }}>
+            <h2 style={{ fontSize: 34 }}>¡Ya estás dentro!</h2>
+            <p>Mira la tele: en cuanto el DJ empiece la partida, aquí te tocará jugar.</p>
+          </section>
+        )}
+
+        {datos.fase === 'TURNO' && (
+          <section className="tarjeta centro" style={{ display: 'grid', gap: 12 }}>
+            {datos.esMiTurno ? (
+              <>
+                <h2 style={{ fontSize: 36 }}>¡Es vuestro turno!</h2>
+                <button style={{ minHeight: 92, fontSize: 28, background: colorMio.fondo }} onClick={() => intentar({ tipo: 'girar' })}>
+                  Girar la ruleta
+                </button>
+                <p className="nota">Cualquiera del equipo puede pulsar. Cuenta la primera pulsación.</p>
+              </>
+            ) : (
+              <>
+                <h2 style={{ fontSize: 30 }}>Turno de {enTurno?.nombre}</h2>
+                <p>Atentos: si fallan, podréis robar.</p>
+              </>
+            )}
+          </section>
+        )}
+
+        {datos.fase === 'GIRANDO' && info && (
+          <section className="tarjeta centro" style={{ display: 'grid', gap: 8, background: info.color, color: info.tinta }}>
+            <h2 style={{ fontSize: 40 }}><span aria-hidden="true">{info.icono}</span> {info.nombre}</h2>
+            <p>El DJ está poniendo la canción…</p>
+          </section>
+        )}
+
+        {(datos.fase === 'PRUEBA' || datos.fase === 'ROBANDO') && info && datos.prueba && (
+          <Pregunta
+            datos={datos}
+            cuenta={cuenta}
+            ultimos={ultimos}
+            puedeResponder={datos.fase === 'PRUEBA' ? datos.esMiTurno : datos.ladronId === datos.miEquipoId}
+            alResponder={(respuesta) =>
+              intentar({ tipo: datos.fase === 'PRUEBA' ? 'responder' : 'responderRobo', respuesta })
+            }
+          />
+        )}
+
+        {datos.fase === 'ROBO' && (
+          <section className="tarjeta centro" style={{ display: 'grid', gap: 12 }}>
+            <h2 style={{ fontSize: 34 }}>{enTurno?.nombre} ha fallado</h2>
+            {datos.puedeRobar ? (
+              <>
+                <button className="mal" style={{ minHeight: 100, fontSize: 30 }} onClick={() => intentar({ tipo: 'robar' })}>
+                  ¡Robar por {datos.config.puntosRobo} {datos.config.puntosRobo === 1 ? 'punto' : 'puntos'}!
+                </button>
+                <p className="nota">Se lo lleva la primera pulsación. Solo hay un intento.</p>
+              </>
+            ) : (
+              <p>{datos.esMiTurno ? 'Esperad: otro equipo puede robar.' : 'El DJ decide quién roba.'}</p>
+            )}
+          </section>
+        )}
+
+        {datos.fase === 'SOLUCION' && <Solucion datos={datos} />}
+
+        {datos.fase === 'FINAL' && (
+          <section className="tarjeta centro" style={{ display: 'grid', gap: 10 }}>
+            <h2 style={{ fontSize: 38 }}>¡Se acabó!</h2>
+            <p>
+              {datos.ganadores.length > 1 ? 'Ganan a la vez: ' : 'Gana: '}
+              <b>{datos.equipos.filter((e) => datos.ganadores.includes(e.id)).map((e) => e.nombre).join(' y ')}</b>
+            </p>
+            {datos.ganadores.includes(datos.miEquipoId) && <p>¡Es vuestro equipo! Elegid vuestras canciones para la boda.</p>}
+          </section>
+        )}
+
+        {datos.pausado && <p className="aviso info" role="status">Partida en pausa.</p>}
+
+        <details open={datos.fase === 'INICIO' || datos.fase === 'TURNO'}>
+          <summary style={{ fontWeight: 800, minHeight: 44, paddingTop: 9 }}>Marcador</summary>
+          <Marcador equipos={datos.equipos} enTurno={datos.equipoEnTurnoId} jugadores={datos.jugadores} />
+        </details>
+      </main>
+    </div>
+  );
+}
+
+function Pregunta(props: {
+  datos: MensajeJugador;
+  cuenta: ReturnType<typeof useCuenta>;
+  ultimos: boolean;
+  puedeResponder: boolean;
+  alResponder: (r: Respuesta) => void;
+}) {
+  const { datos, cuenta, ultimos, puedeResponder, alResponder } = props;
+  const info = INFO_PRUEBA[datos.prueba!];
+  const [hueco, setHueco] = useState<number | null>(null);
+  const [decada, setDecada] = useState<number | null>(null);
+  const [enviado, setEnviado] = useState(false);
+
+  // Nueva pregunta: se limpia lo elegido.
+  useEffect(() => {
+    setHueco(null);
+    setDecada(null);
+    setEnviado(false);
+  }, [datos.fase, datos.equipoEnTurnoId, datos.prueba]);
+
+  const bloqueado = datos.pausado || cuenta.agotado || !cuenta.corriendo || enviado;
+  // La línea es la del equipo que juega el turno, también cuando otro equipo roba.
+  const equipoDeLaLinea = datos.equipos.find((e) => e.id === datos.equipoEnTurnoId);
+  const total = datos.ajustePrueba?.segundos ?? 1;
+
+  return (
+    <section className="tarjeta" style={{ display: 'grid', gap: 12, background: info.color, color: info.tinta }}>
+      <div className="fila" style={{ justifyContent: 'space-between' }}>
+        <h2 style={{ fontSize: 32 }}><span aria-hidden="true">{info.icono}</span> {info.nombre}</h2>
+        <span className="reloj" role="timer" aria-live="off" style={{ fontSize: 56, color: ultimos ? '#fff' : undefined, background: ultimos ? '#cf2424' : undefined, borderRadius: 14, padding: '0 10px' }}>
+          {cuenta.segundos}
+        </span>
+      </div>
+      <div className="barra" aria-hidden="true"><i style={{ width: `${Math.min(100, (cuenta.ms / (total * 1000)) * 100)}%` }} /></div>
+      <p style={{ fontSize: 20, fontWeight: 600 }}>{info.pregunta}</p>
+
+      {!puedeResponder && <p>{datos.fase === 'ROBANDO' ? `Roba ${datos.equipos.find((e) => e.id === datos.ladronId)?.nombre ?? 'otro equipo'}.` : `Responde ${equipoDeLaLinea?.nombre}.`}</p>}
+
+      {puedeResponder && datos.prueba === 'cronologia' && equipoDeLaLinea && (
+        <>
+          <LineaTemporal canciones={equipoDeLaLinea.linea} seleccion={hueco} alSeleccionar={bloqueado ? undefined : setHueco} />
+          <button className="ok" disabled={hueco === null || bloqueado} onClick={() => { setEnviado(true); alResponder({ tipo: 'hueco', indice: hueco as number }); }}>
+            Confirmar respuesta
+          </button>
+        </>
+      )}
+
+      {puedeResponder && datos.prueba === 'decada' && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+            {DECADAS.map((d) => (
+              <button key={d} className="sec" aria-pressed={decada === d} disabled={bloqueado} onClick={() => setDecada(d)}>
+                {nombreDecada(d)}
+              </button>
+            ))}
+          </div>
+          <button className="ok" disabled={decada === null || bloqueado} onClick={() => { setEnviado(true); alResponder({ tipo: 'decada', decada: decada as number }); }}>
+            Confirmar respuesta
+          </button>
+        </>
+      )}
+
+      {puedeResponder && info.valida === 'dj' && (
+        <p style={{ fontSize: 22, fontWeight: 800 }}>Responded en voz alta. El DJ decide si es correcto.</p>
+      )}
+      {enviado && <p role="status">Respuesta enviada ✔</p>}
+      {cuenta.agotado && <p role="status" style={{ fontWeight: 800 }}>Se acabó el tiempo.</p>}
+    </section>
+  );
+}
+
+function Solucion({ datos }: { datos: MensajeJugador }) {
+  const turno = datos.equipos.find((e) => e.id === datos.equipoEnTurnoId)?.nombre ?? '';
+  const ladron = datos.equipos.find((e) => e.id === datos.ladronId)?.nombre ?? '';
+  const textos: Record<string, string> = {
+    acierto: `¡${turno} acierta!`,
+    fallo: `${turno} falla.`,
+    robo: `¡${ladron} se lo lleva!`,
+    'robo-fallido': `${ladron} falla el robo.`,
+    'nadie-roba': `${turno} falla y nadie roba.`,
+  };
+  return (
+    <section className="tarjeta centro" style={{ display: 'grid', gap: 8 }}>
+      <h2 style={{ fontSize: 34 }}>{datos.resultado ? textos[datos.resultado] : ''}</h2>
+      {datos.solucion && (
+        <p style={{ fontSize: 20 }}>
+          <b>{datos.solucion.titulo}</b><br />{datos.solucion.artista} · {datos.solucion.anio}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// ---------- Raíz ----------
+
+function App() {
+  const [guardado, setGuardado] = useState<Guardado>(leerGuardado);
+  const [mensaje, setMensaje] = useState<string | null>(null);
+
+  const alUnirse = (g: Guardado) => {
+    guardar(g);
+    setGuardado(g);
+    setMensaje(null);
+    history.replaceState(null, '', location.pathname);
+  };
+
+  const alSalir = useCallback((motivo: 'nueva' | 'fuera') => {
+    setGuardado((g) => {
+      const siguiente = { ...g, unido: false, codigo: motivo === 'nueva' ? '' : g.codigo };
+      guardar(siguiente);
+      return siguiente;
+    });
+    setMensaje(motivo === 'nueva' ? 'La partida ha terminado. Escanea el QR nuevo de la tele para entrar en la siguiente.' : 'El DJ te ha sacado de la partida o el código ya no vale. Puedes volver a entrar.');
+  }, []);
+
+  return guardado.unido ? (
+    <Partida guardado={guardado} alSalir={alSalir} />
+  ) : (
+    <>
+      {mensaje && <p className="aviso info" role="status" style={{ margin: 12 }}>{mensaje}</p>}
+      <Entrada inicial={guardado} alUnirse={alUnirse} />
+    </>
+  );
+}
+
+createRoot(document.getElementById('raiz')!).render(<StrictMode><App /></StrictMode>);

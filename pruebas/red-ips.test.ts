@@ -64,6 +64,16 @@ describe('Red', () => {
     ips = ['192.168.1.38', '172.16.0.9'];
     expect(red.estado().elegida).toBe('172.16.0.9');
   });
+  it('estado(false) lee sin consumir el aviso', () => {
+    let ips = ['192.168.1.38', '10.8.0.2'];
+    const red = new Red(() => ips, 4000);
+    red.elegir('192.168.1.38');
+    ips = ['10.8.0.2'];
+    expect(red.estado(false)).toMatchObject({ elegida: '10.8.0.2', cambio: true });
+    expect(red.estado(false).aviso).toMatch(/ya no está disponible/);
+    expect(red.estado().aviso).toMatch(/ya no está disponible/); // Control todavía lo recibe
+    expect(red.estado().aviso).toBeNull();
+  });
   it('ips() no consume el aviso de cambio', () => {
     let ips = ['192.168.1.38', '10.8.0.2'];
     const red = new Red(() => ips, 4000);

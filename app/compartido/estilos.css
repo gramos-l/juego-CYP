@@ -1,0 +1,91 @@
+@import '@fontsource/lilita-one/latin-400.css';
+@import '@fontsource/lilita-one/latin-ext-400.css';
+@import '@fontsource-variable/figtree/index.css';
+
+/* Funda de single: amarillo plano, vinilo negro, un color por prueba. */
+:root {
+  color-scheme: light;
+  --bg: #ffcb2e;
+  --ink: #17130f;
+  --card: #fff8e4;
+  --pink: #ff8fbf;
+  --red: #cf2424;
+  --blue: #1c46c4;
+  --ok: #0f7a4a;
+}
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.5 'Figtree Variable', Figtree, system-ui, sans-serif; overflow-x: clip;
+}
+h1, h2, h3, .grande {
+  font-family: 'Lilita One', 'Figtree Variable', sans-serif; font-weight: 400; line-height: 1.05; margin: 0; text-wrap: balance;
+}
+h1 { font-size: 24px; } h2 { font-size: clamp(30px, 6vw, 52px); } h3 { font-size: 24px; }
+p { margin: 8px 0; max-width: 65ch; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button {
+  min-height: 48px; padding: 10px 20px; border: 0; border-radius: 99px; background: var(--ink); color: #fff;
+  font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+}
+button.sec { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+button.peque { min-height: 44px; padding: 6px 14px; font-size: 15px; }
+button.ok { background: var(--ok); } button.mal { background: var(--red); }
+button:disabled { opacity: 0.45; cursor: default; }
+button[aria-pressed='true'] { outline: 4px solid var(--blue); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+input, select, textarea {
+  width: 100%; min-height: 46px; padding: 9px 13px; border: 2px solid var(--ink); border-radius: 12px; background: #fff;
+}
+input[type='checkbox'] { width: 26px; height: 26px; min-height: 0; accent-color: var(--ink); flex: none; }
+label { font-weight: 600; }
+.fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.centro { justify-content: center; text-align: center; }
+.tarjeta { background: var(--card); border-radius: 22px; padding: 20px; }
+.nota { font-size: 15px; }
+.aviso { background: #fff; border-left: 8px solid var(--red); border-radius: 12px; padding: 10px 14px; }
+.aviso.info { border-left-color: var(--blue); }
+.solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.grande { font-variant-numeric: tabular-nums; }
+
+/* Avatares y marcador */
+.av {
+  width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; background: var(--t); color: #fff;
+  display: inline-grid; place-items: center; font-weight: 800; font-size: 15px; flex: none; overflow: hidden; object-fit: cover;
+}
+.avs { display: flex; flex-wrap: wrap; } .avs .av + .av { margin-left: -10px; }
+.eq {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
+  padding: 10px 12px; border-radius: 16px; background: var(--card); border-left: 14px solid var(--t);
+}
+.eq.turno { box-shadow: inset 0 0 0 3px var(--ink); }
+.eq b { overflow-wrap: anywhere; }
+.eq .grande { font-size: 34px; }
+
+/* Línea temporal */
+.linea { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; width: 100%; max-width: 520px; }
+.linea li.cancion {
+  display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; background: #fff; color: var(--ink);
+  border-radius: 12px; padding: 8px 12px; text-align: left; line-height: 1.25;
+}
+.linea li.cancion .grande { font-size: 22px; }
+.linea button.hueco {
+  width: 100%; min-height: 44px; background: transparent; color: inherit; border: 2px dashed currentColor; box-shadow: none; font-size: 15px;
+}
+.linea button.hueco[aria-pressed='true'] { background: #17130f22; border-style: solid; outline: none; }
+
+.reloj { font-family: 'Lilita One', sans-serif; font-variant-numeric: tabular-nums; line-height: 1; }
+.barra { width: 100%; height: 14px; border-radius: 9px; background: #0003; overflow: hidden; }
+.barra i { display: block; height: 100%; background: currentColor; transition: width 0.2s linear; }
+
+/* Ruleta */
+.ruleta { position: relative; width: min(88vw, 460px); aspect-ratio: 1; }
+.ruleta svg { width: 100%; display: block; }
+.ruleta .aguja { position: absolute; top: -14px; left: 50%; margin-left: -16px; width: 32px; height: 38px; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.ruleta .disco { transform-origin: 200px 200px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .confeti { display: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

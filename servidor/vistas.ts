@@ -1,4 +1,5 @@
 import {
+  PRUEBAS,
   equipoEnTurno,
   marcador,
   rondaActual,
@@ -39,6 +40,8 @@ export interface VistaPublica {
   totalRondas: number;
   equipoEnTurnoId: string | null;
   prueba: Prueba | null;
+  /** Pruebas que entran en la ruleta, en su orden de siempre. */
+  pruebasActivas: Prueba[];
   /** Puntos y segundos de la prueba en curso, para mostrarlos. */
   ajustePrueba: { puntos: number; segundos: number } | null;
   ladronId: string | null;
@@ -73,6 +76,7 @@ export function vistaPantalla(estado: Estado): VistaPublica {
     totalRondas: estado.config.rondas,
     equipoEnTurnoId: hayRonda ? equipoEnTurno(estado) : null,
     prueba: estado.prueba,
+    pruebasActivas: PRUEBAS.filter((p) => estado.config.pruebas[p].activa),
     ajustePrueba: ajuste ? { puntos: ajuste.puntos, segundos: ajuste.segundos } : null,
     ladronId: estado.ladronId,
     resultado: estado.resultado,

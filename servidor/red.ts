@@ -71,8 +71,11 @@ export class Red {
     return ordenarIps(this.leerIps());
   }
 
-  /** Consulta el estado. `cambio` y `aviso` se consumen: solo salen una vez. */
-  estado(): EstadoRed {
+  /**
+   * Consulta el estado. Por defecto `cambio` y `aviso` se consumen: solo salen una vez, a quien
+   * los pide primero (Control). Pantalla consulta con `consumir = false` para no llevárselos.
+   */
+  estado(consumir = true): EstadoRed {
     const ips = this.actualizar();
     const resultado: EstadoRed = {
       ips,
@@ -82,8 +85,10 @@ export class Red {
       cambio: this.cambio,
       aviso: this.aviso,
     };
-    this.cambio = false;
-    this.aviso = null;
+    if (consumir) {
+      this.cambio = false;
+      this.aviso = null;
+    }
     return resultado;
   }
 

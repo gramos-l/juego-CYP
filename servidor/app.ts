@@ -236,13 +236,20 @@ async function crearAppControl(
   opciones: OpcionesInternas,
   pantallas: Set<WebSocket>,
   controles: Set<WebSocket>,
+  moviles: Map<WebSocket, string>,
 ): Promise<FastifyInstance> {
   let app: FastifyInstance;
   app = await crearBase(() => hostsPermitidos(puertoDe(app), []));
   const juego = () => opciones.obtenerJuego();
   await servirPaginas(app, opciones.estaticos?.control, { '/': 'control.html', '/pantalla': 'pantalla.html' });
 
-  app.get('/api/control/red', async () => ({ ok: true, ...opciones.red.estado() }));
+  app.get('/api/control/red', async (req) => {
+    // Pantalla pasa `?consumir=0` para leer la dirección sin llevarse el aviso de Control.
+    const consumir = (req.query as { consumir?: unknown }).consumir !== '0';
+    // Móviles con la página abierta ahora mismo (personas distintas), para la prueba de conexión.
+    const conectados = new Set(moviles.values()).size;
+    return { ok: true, ...opciones.red.estado(consumir), conectados };
+  });
   app.post('/api/control/red/elegir', async (req, reply) => {
     if (!esObjeto(req.body)) return reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
     return responder(reply, opciones.red.elegir(req.body.ip));
@@ -443,7 +450,7 @@ export async function iniciarServidores(entrada: OpcionesServidores): Promise<Se
   const controles = new Set<WebSocket>();
 
   const appJugadores = await crearAppJugadores(opciones, moviles);
-  const appControl = await crearAppControl(opciones, pantallas, controles);
+  const appControl = await crearAppControl(opciones, pantallas, controles, moviles);
 
   const difundir = (): void => {
     const juego = opciones.obtenerJuego();

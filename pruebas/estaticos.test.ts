@@ -134,6 +134,13 @@ describe('IP y QR', () => {
     const qr = await C('/api/control/qr.svg');
     expect(qr.cuerpo).toBe(await QRCode.toString(`http://10.0.0.9:${srv!.puertoJugadores}/?c=${app.juego.sesion.codigo}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
   });
+  it('Pantalla puede leer la dirección sin llevarse el aviso de Control', async () => {
+    ips = ['192.168.1.38'];
+    await arrancar(true);
+    ips = ['10.0.0.9'];
+    expect((await C('/api/control/red?consumir=0')).cuerpo).toMatchObject({ elegida: '10.0.0.9', cambio: true });
+    expect((await C('/api/control/red')).cuerpo.aviso).toMatch(/192\.168\.1\.38/);
+  });
   it('sin red no hay QR', async () => {
     ips = [];
     await arrancar(true);

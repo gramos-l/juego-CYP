@@ -228,6 +228,18 @@ describe('mensajes y avisos', () => {
     }
     expect(juego.mensajeControl().cancionOculta?.titulo).toBe(c.titulo);
   });
+  it('Pantalla y móviles ven nombre y equipo de cada persona, nunca su identificador privado', () => {
+    const { juego } = montar();
+    for (const m of [juego.mensajePantalla(), juego.mensajeJugador(M.e1)!]) {
+      expect(m.jugadores).toEqual([
+        { nombre: 'Jugador 1', equipoId: 'e1' },
+        { nombre: 'Jugador 2', equipoId: 'e2' },
+        { nombre: 'Jugador 3', equipoId: 'e3' },
+      ]);
+      const texto = JSON.stringify(m);
+      for (const privado of Object.values(M)) expect(texto).not.toContain(privado);
+    }
+  });
   it('Control recibe la lista de jugadores y el código de sala', () => {
     const { juego } = montar();
     const m = juego.mensajeControl();

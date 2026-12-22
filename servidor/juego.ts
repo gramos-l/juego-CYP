@@ -26,8 +26,19 @@ export interface RelojPublico {
   restanteMs: number;
 }
 
-export type MensajePantalla = VistaPublica & { reloj: RelojPublico; codigo: string; entradaAbierta: boolean };
-export type MensajeJugador = VistaJugador & { reloj: RelojPublico };
+/** Lo que se ve de cada persona. El identificador del móvil es privado: nunca sale aquí. */
+export interface JugadorPublico {
+  nombre: string;
+  equipoId: string;
+}
+
+export type MensajePantalla = VistaPublica & {
+  reloj: RelojPublico;
+  codigo: string;
+  entradaAbierta: boolean;
+  jugadores: JugadorPublico[];
+};
+export type MensajeJugador = VistaJugador & { reloj: RelojPublico; jugadores: JugadorPublico[] };
 export type MensajeControl = VistaControl & {
   reloj: RelojPublico;
   codigo: string;
@@ -78,12 +89,17 @@ export class Juego {
     return { estado: this.reloj.estado, restanteMs: reloj.restanteMs(this.reloj, ahora) };
   }
 
+  private jugadoresPublicos(): JugadorPublico[] {
+    return this.sala.listar().map((j) => ({ nombre: j.nombre, equipoId: j.equipoId }));
+  }
+
   mensajePantalla(): MensajePantalla {
     return {
       ...vistaPantalla(this.partida.estado),
       reloj: this.relojPublico(),
       codigo: this.sesion.codigo,
       entradaAbierta: this.sala.entradaAbierta(),
+      jugadores: this.jugadoresPublicos(),
     };
   }
 
@@ -91,7 +107,7 @@ export class Juego {
   mensajeJugador(jugadorId: string): MensajeJugador | null {
     const jugador = this.sala.obtener(jugadorId);
     if (!jugador) return null;
-    return { ...vistaJugador(this.partida.estado, jugador.equipoId), reloj: this.relojPublico() };
+    return { ...vistaJugador(this.partida.estado, jugador.equipoId), reloj: this.relojPublico(), jugadores: this.jugadoresPublicos() };
   }
 
   mensajeControl(): MensajeControl {
