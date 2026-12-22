@@ -5,12 +5,12 @@ import { colorDeEquipo, iniciales } from './equipos';
 
 type ConVariable = CSSProperties & { '--t'?: string };
 
-export function Avatar({ nombre, equipoId }: { nombre: string; equipoId: string }) {
+export function Avatar({ nombre, equipoId, fotoUrl = null }: { nombre: string; equipoId: string; fotoUrl?: string | null }) {
   const color = colorDeEquipo(equipoId);
   const estilo: ConVariable = { '--t': color.fondo };
   return (
     <span className="av" style={estilo} title={nombre} aria-label={nombre}>
-      {iniciales(nombre)}
+      {fotoUrl ? <img src={fotoUrl} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : iniciales(nombre)}
     </span>
   );
 }
@@ -20,7 +20,7 @@ export function Avatares({ jugadores, equipoId, max = 8 }: { jugadores: readonly
   return (
     <span className="avs">
       {del.slice(0, max).map((j, i) => (
-        <Avatar key={`${j.nombre}-${i}`} nombre={j.nombre} equipoId={equipoId} />
+        <Avatar key={`${j.nombre}-${i}`} nombre={j.nombre} equipoId={equipoId} fotoUrl={j.fotoUrl} />
       ))}
       {del.length > max && <span className="av" style={{ '--t': '#3f3f46' } as ConVariable}>+{del.length - max}</span>}
     </span>

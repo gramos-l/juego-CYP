@@ -5,6 +5,7 @@ import type { MensajeJugador } from '../../servidor/juego';
 import '../compartido/estilos.css';
 import { LineaTemporal, Marcador } from '../compartido/componentes';
 import { colorDeEquipo } from '../compartido/equipos';
+import { FotoPerfil } from './FotoPerfil';
 import { idAleatorio, urlWs, useConexion } from '../compartido/conexion';
 import { DECADAS, INFO_PRUEBA, nombreDecada } from '../compartido/pruebas';
 import { useCuenta } from '../compartido/tiempo';
@@ -236,6 +237,7 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
           <section className="tarjeta centro" style={{ display: 'grid', gap: 8 }}>
             <h2 style={{ fontSize: 34 }}>¡Ya estás dentro!</h2>
             <p>Mira la tele: en cuanto el DJ empiece la partida, aquí te tocará jugar.</p>
+            <FotoPerfil id={guardado.id} codigo={guardado.codigo} fotoUrl={datos.miFotoUrl} />
           </section>
         )}
 

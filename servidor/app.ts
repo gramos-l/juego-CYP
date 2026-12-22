@@ -1,6 +1,7 @@
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { join } from 'node:path';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import QRCode from 'qrcode';
@@ -9,6 +10,7 @@ import { azarConSemilla } from '../juego';
 import type { Aplicacion } from './aplicacion';
 import { validarAccion, validarConfigParcial, validarIdAccion, validarIdNumerico, validarIntento, esObjeto, esTexto } from './entradas';
 import type { Juego } from './juego';
+import { MAX_BYTES_FOTO } from './imagen';
 import { listarAudios, emparejar, rutaSegura, tipoDeAudio } from './musica';
 import { MAX_JUGADORES_POR_EQUIPO } from './sala';
 import { Red } from './red';
@@ -33,6 +35,8 @@ export interface OpcionesServidores {
   /** Dirección donde escucha el puerto de jugadores. Por defecto, todas las interfaces. */
   direccionJugadores?: string;
   alSalir?: () => void;
+  /** Carpeta donde se guardan las fotos. Si no se da, se toma de `aplicacion`; sin ella no hay fotos. */
+  carpetaFotos?: string;
   /** Selección de IP para el QR. Si no se da, se crea una con las IPs locales. */
   red?: Red;
   /** Carpetas con las páginas compiladas. Si no existen, se muestra un aviso en su lugar. */
@@ -128,6 +132,22 @@ async function crearBase(permitidos: () => Set<string>): Promise<FastifyInstance
 
 // ---------- Servidor de jugadores (red local) ----------
 
+const FOTO_VALIDA = /^[0-9a-f]{16}\.jpg$/;
+
+/** Sirve las fotos por su identificador público (16 hex). No hay forma de pedir otra ruta del disco. */
+function rutaDeFotos(app: FastifyInstance, carpeta: string | undefined): void {
+  app.get('/fotos/:archivo', async (req, reply) => {
+    const { archivo } = req.params as { archivo: string };
+    const ruta = carpeta !== undefined && FOTO_VALIDA.test(archivo) ? join(carpeta, archivo) : null;
+    if (ruta === null || !existsSync(ruta)) return reply.code(404).send({ ok: false, error: 'No hay foto.' });
+    return reply
+      .header('content-type', 'image/jpeg')
+      .header('cache-control', 'private, max-age=31536000, immutable') // la URL lleva ?v=: una foto nueva es otra URL
+      .header('x-content-type-options', 'nosniff')
+      .send(createReadStream(ruta));
+  });
+}
+
 async function crearAppJugadores(
   opciones: OpcionesInternas,
   moviles: Map<WebSocket, string>,
@@ -153,6 +173,29 @@ async function crearAppJugadores(
     if (!correcto) fallosDeCodigo.permitir(req.ip);
     return correcto;
   };
+
+  rutaDeFotos(app, opciones.carpetaFotos);
+  // La foto llega como JPEG en el cuerpo. El identificador privado y el código van en cabeceras, no en la URL.
+  app.addContentTypeParser('image/jpeg', { parseAs: 'buffer', bodyLimit: MAX_BYTES_FOTO }, (_req, cuerpo, hecho) => hecho(null, cuerpo));
+  const jugadorDeFoto = (req: FastifyRequest): string | null => {
+    const id = req.headers['x-jugador'];
+    return typeof id === 'string' && codigoOk(req, req.headers['x-codigo']) ? id : null;
+  };
+  app.post('/api/foto', { bodyLimit: MAX_BYTES_FOTO }, async (req, reply) => {
+    if (!entradas.permitir(req.ip)) return reply.code(429).send({ ok: false, error: 'Demasiado rápido.' });
+    if (bloqueadaPorCodigo(req.ip)) return reply.code(429).send({ ok: false, error: 'Demasiados intentos.' });
+    const id = jugadorDeFoto(req);
+    if (id === null || opciones.carpetaFotos === undefined) return reply.code(403).send({ ok: false, error: 'No autorizado.' });
+    const r = opciones.obtenerJuego().guardarFoto(id, req.body, opciones.carpetaFotos);
+    return r.ok ? r : reply.code(400).send(r);
+  });
+  app.post('/api/foto/borrar', async (req, reply) => {
+    if (!entradas.permitir(req.ip)) return reply.code(429).send({ ok: false, error: 'Demasiado rápido.' });
+    const id = jugadorDeFoto(req);
+    if (id === null || opciones.carpetaFotos === undefined) return reply.code(403).send({ ok: false, error: 'No autorizado.' });
+    opciones.obtenerJuego().quitarFoto(id, opciones.carpetaFotos);
+    return { ok: true };
+  });
 
   app.get('/api/sala', async (req, reply) => {
     if (bloqueadaPorCodigo(req.ip)) return reply.code(429).send({ ok: false, error: 'Demasiados intentos.' });
@@ -248,6 +291,13 @@ async function crearAppControl(
   app = await crearBase(() => hostsPermitidos(puertoDe(app), []));
   const juego = () => opciones.obtenerJuego();
   await servirPaginas(app, opciones.estaticos?.control, { '/': 'control.html', '/pantalla': 'pantalla.html' });
+
+  rutaDeFotos(app, opciones.carpetaFotos);
+  app.post('/api/control/sala/quitar-foto', async (req, reply) => {
+    const id = esObjeto(req.body) && esTexto(req.body.jugadorId, 64) ? req.body.jugadorId : null;
+    if (id === null || opciones.carpetaFotos === undefined) return reply.code(400).send({ ok: false, error: 'Datos no válidos.' });
+    return juego().quitarFoto(id, opciones.carpetaFotos) ? { ok: true } : reply.code(404).send({ ok: false, error: 'Esa persona no existe.' });
+  });
 
   app.get('/api/control/red', async (req) => {
     // Pantalla pasa `?consumir=0` para leer la dirección sin llevarse el aviso de Control.
@@ -502,7 +552,7 @@ export async function iniciarServidores(entrada: OpcionesServidores): Promise<Se
   const obtenerJuego = entrada.obtenerJuego ?? (aplicacion ? () => aplicacion.juego : undefined);
   if (!obtenerJuego) throw new Error('Hace falta `obtenerJuego` o `aplicacion`.');
   const red = entrada.red ?? new Red(entrada.ips ?? direccionesLocales);
-  const opciones: OpcionesInternas = { ...entrada, obtenerJuego, red, ips: entrada.ips ?? (() => red.ips()) };
+  const opciones: OpcionesInternas = { ...entrada, obtenerJuego, red, ...(entrada.carpetaFotos ?? aplicacion?.rutas.fotos ? { carpetaFotos: (entrada.carpetaFotos ?? aplicacion?.rutas.fotos) as string } : {}), ips: entrada.ips ?? (() => red.ips()) };
 
   const moviles = new Map<WebSocket, string>();
   const pantallas = new Set<WebSocket>();

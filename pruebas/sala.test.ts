@@ -36,7 +36,8 @@ describe('entrada de jugadores', () => {
     const { sala } = nuevaSala();
     const r = sala.unirse(id(1), 'Lucía', 'e2');
     expect(r.ok && r.nuevo).toBe(true);
-    expect(sala.listar()).toEqual([{ id: id(1), nombre: 'Lucía', equipoId: 'e2', conMovil: true }]);
+    expect(sala.listar()).toMatchObject([{ id: id(1), nombre: 'Lucía', equipoId: 'e2', conMovil: true, foto: 0 }]);
+    expect(sala.listar()[0]?.publico).toMatch(/^[0-9a-f]{16}$/);
   });
   it('si el móvil vuelve con el mismo identificador no se duplica ni cambia de equipo', () => {
     const { sala } = nuevaSala();

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { barajar, type Azar } from '../juego';
 import { enTransaccion } from './bd';
@@ -12,6 +12,10 @@ export interface Jugador {
   equipoId: string;
   /** false si lo ha añadido el DJ a alguien sin móvil. */
   conMovil: boolean;
+  /** Identificador que sí puede salir en pantalla (por ejemplo, en la URL de la foto). */
+  publico: string;
+  /** 0 = sin foto; cada foto nueva sube el número para saltarse la caché. */
+  foto: number;
 }
 
 export type Resultado<T> = ({ ok: true } & T) | { ok: false; error: string };
@@ -21,6 +25,8 @@ interface FilaJugador {
   nombre: string;
   equipo_id: string;
   con_movil: number;
+  publico: string;
+  foto: number;
 }
 
 /** El identificador que guarda cada móvil para volver a entrar. */
@@ -43,7 +49,11 @@ const aJugador = (f: FilaJugador): Jugador => ({
   nombre: f.nombre,
   equipoId: f.equipo_id,
   conMovil: f.con_movil === 1,
+  publico: f.publico,
+  foto: f.foto,
 });
+
+const COLUMNAS = 'id, nombre, equipo_id, con_movil, publico, foto';
 
 /** Los jugadores de una partida y la puerta de entrada. El texto se guarda tal cual: se escapa al mostrarlo. */
 export class Sala {
@@ -55,14 +65,14 @@ export class Sala {
 
   listar(): Jugador[] {
     const filas = this.db
-      .prepare('SELECT id, nombre, equipo_id, con_movil FROM jugadores WHERE partida_id = ? ORDER BY creado, id')
+      .prepare(`SELECT ${COLUMNAS} FROM jugadores WHERE partida_id = ? ORDER BY creado, id`)
       .all(this.partidaId) as unknown as FilaJugador[];
     return filas.map(aJugador);
   }
 
   obtener(jugadorId: string): Jugador | null {
     const fila = this.db
-      .prepare('SELECT id, nombre, equipo_id, con_movil FROM jugadores WHERE partida_id = ? AND id = ?')
+      .prepare(`SELECT ${COLUMNAS} FROM jugadores WHERE partida_id = ? AND id = ?`)
       .get(this.partidaId, jugadorId) as FilaJugador | undefined;
     return fila ? aJugador(fila) : null;
   }
@@ -111,7 +121,7 @@ export class Sala {
       if (errorEquipo) return { ok: false as const, error: errorEquipo };
 
       this.insertar(jugadorId, limpio, equipoId, true);
-      return { ok: true as const, jugador: { id: jugadorId, nombre: limpio, equipoId, conMovil: true }, nuevo: true };
+      return { ok: true as const, jugador: this.obtener(jugadorId) as Jugador, nuevo: true };
     });
   }
 
@@ -124,7 +134,7 @@ export class Sala {
       if (errorEquipo) return { ok: false as const, error: errorEquipo };
       const id = randomUUID();
       this.insertar(id, limpio, equipoId, false);
-      return { ok: true as const, jugador: { id, nombre: limpio, equipoId, conMovil: false } };
+      return { ok: true as const, jugador: this.obtener(id) as Jugador };
     });
   }
 
@@ -172,7 +182,23 @@ export class Sala {
 
   private insertar(id: string, nombre: string, equipoId: string, conMovil: boolean): void {
     this.db
-      .prepare('INSERT INTO jugadores (partida_id, id, nombre, equipo_id, con_movil, creado) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(this.partidaId, id, nombre, equipoId, conMovil ? 1 : 0, new Date().toISOString());
+      .prepare('INSERT INTO jugadores (partida_id, id, nombre, equipo_id, con_movil, creado, publico) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(this.partidaId, id, nombre, equipoId, conMovil ? 1 : 0, new Date().toISOString(), randomBytes(8).toString('hex'));
+  }
+
+  /** Anota que esta persona tiene una foto nueva y devuelve su identificador público y versión. */
+  ponerFoto(jugadorId: string): { publico: string; foto: number } | null {
+    const r = this.db.prepare('UPDATE jugadores SET foto = foto + 1 WHERE partida_id = ? AND id = ?').run(this.partidaId, jugadorId);
+    if (Number(r.changes) === 0) return null;
+    const j = this.obtener(jugadorId);
+    return j ? { publico: j.publico, foto: j.foto } : null;
+  }
+
+  /** Anota que ya no hay foto. Devuelve el identificador público para borrar el archivo. */
+  quitarFoto(jugadorId: string): string | null {
+    const j = this.obtener(jugadorId);
+    if (!j) return null;
+    this.db.prepare('UPDATE jugadores SET foto = 0 WHERE partida_id = ? AND id = ?').run(this.partidaId, jugadorId);
+    return j.publico;
   }
 }

@@ -72,6 +72,12 @@ export const MIGRACIONES: readonly string[] = [
   CREATE UNIQUE INDEX boda_por_jugador ON boda (partida_id, jugador_id) WHERE jugador_id IS NOT NULL;
   CREATE UNIQUE INDEX boda_por_cancion ON boda (clave);
   `,
+  `
+  -- Identificador público de cada persona (para su foto) distinto del privado del móvil, y versión de la foto.
+  ALTER TABLE jugadores ADD COLUMN publico TEXT;
+  ALTER TABLE jugadores ADD COLUMN foto INTEGER NOT NULL DEFAULT 0;
+  UPDATE jugadores SET publico = lower(hex(randomblob(8)));
+  `,
 ];
 
 export const VERSION_ESQUEMA = MIGRACIONES.length;

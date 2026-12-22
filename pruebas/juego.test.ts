@@ -232,9 +232,9 @@ describe('mensajes y avisos', () => {
     const { juego } = montar();
     for (const m of [juego.mensajePantalla(), juego.mensajeJugador(M.e1)!]) {
       expect(m.jugadores).toEqual([
-        { nombre: 'Jugador 1', equipoId: 'e1' },
-        { nombre: 'Jugador 2', equipoId: 'e2' },
-        { nombre: 'Jugador 3', equipoId: 'e3' },
+        { nombre: 'Jugador 1', equipoId: 'e1', fotoUrl: null },
+        { nombre: 'Jugador 2', equipoId: 'e2', fotoUrl: null },
+        { nombre: 'Jugador 3', equipoId: 'e3', fotoUrl: null },
       ]);
       const texto = JSON.stringify(m);
       for (const privado of Object.values(M)) expect(texto).not.toContain(privado);

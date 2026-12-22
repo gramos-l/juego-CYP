@@ -1,5 +1,8 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { equipoEnTurno, type Accion, type Partida, type Respuesta } from '../juego';
+import { limpiarJpeg } from './imagen';
 import { Boda, type CancionBoda } from './boda';
 import * as reloj from './reloj';
 import { Sala, type Jugador } from './sala';
@@ -31,6 +34,8 @@ export interface RelojPublico {
 export interface JugadorPublico {
   nombre: string;
   equipoId: string;
+  /** Dirección de su foto, o null si no ha puesto ninguna. Lleva un identificador público, nunca el del móvil. */
+  fotoUrl: string | null;
 }
 
 export type MensajePantalla = VistaPublica & {
@@ -45,12 +50,13 @@ export type MensajeJugador = VistaJugador & {
   /** ¿Puede esta persona proponer una canción para la boda ahora mismo? */
   puedeProponerBoda: boolean;
   miCancionBoda: { titulo: string; artista: string } | null;
+  miFotoUrl: string | null;
 };
 export type MensajeControl = VistaControl & {
   reloj: RelojPublico;
   codigo: string;
   entradaAbierta: boolean;
-  jugadores: Jugador[];
+  jugadores: Array<Jugador & { fotoUrl: string | null }>;
 };
 
 export interface Dependencias {
@@ -59,6 +65,9 @@ export interface Dependencias {
   /** Hora en milisegundos. Se sustituye en las pruebas. */
   ahora?: () => number;
 }
+
+/** La foto se sirve con el identificador público; `v` cambia con cada foto nueva para saltarse la caché. */
+export const urlDeFoto = (publico: string, version: number): string | null => (version > 0 ? `/fotos/${publico}.jpg?v=${version}` : null);
 
 export class Juego {
   readonly sesion: Sesion;
@@ -99,7 +108,7 @@ export class Juego {
   }
 
   private jugadoresPublicos(): JugadorPublico[] {
-    return this.sala.listar().map((j) => ({ nombre: j.nombre, equipoId: j.equipoId }));
+    return this.sala.listar().map((j) => ({ nombre: j.nombre, equipoId: j.equipoId, fotoUrl: urlDeFoto(j.publico, j.foto) }));
   }
 
   mensajePantalla(): MensajePantalla {
@@ -122,8 +131,30 @@ export class Juego {
       reloj: this.relojPublico(),
       jugadores: this.jugadoresPublicos(),
       puedeProponerBoda: this.puedeProponerBoda(jugador.equipoId),
+      miFotoUrl: urlDeFoto(jugador.publico, jugador.foto),
       miCancionBoda: propia ? { titulo: propia.titulo, artista: propia.artista } : null,
     };
+  }
+
+  /** Guarda la foto de una persona (ya validada y limpia). `carpeta` es la carpeta de fotos de la aplicación. */
+  guardarFoto(jugadorId: string, bruto: unknown, carpeta: string): { ok: true } | { ok: false; error: string } {
+    if (!this.sala.obtener(jugadorId)) return { ok: false, error: 'No estás en esta partida.' };
+    const limpia = limpiarJpeg(bruto);
+    if (!limpia.ok) return limpia;
+    const nueva = this.sala.ponerFoto(jugadorId);
+    if (!nueva) return { ok: false, error: 'No estás en esta partida.' };
+    mkdirSync(carpeta, { recursive: true });
+    writeFileSync(join(carpeta, `${nueva.publico}.jpg`), limpia.datos);
+    this.notificar();
+    return { ok: true };
+  }
+
+  quitarFoto(jugadorId: string, carpeta: string): boolean {
+    const publico = this.sala.quitarFoto(jugadorId);
+    if (publico === null) return false;
+    rmSync(join(carpeta, `${publico}.jpg`), { force: true });
+    this.notificar();
+    return true;
   }
 
   /** Solo las personas del equipo ganador, al final, y cuando el empate ya está resuelto. */
@@ -148,7 +179,7 @@ export class Juego {
       reloj: this.relojPublico(),
       codigo: this.sesion.codigo,
       entradaAbierta: this.sala.entradaAbierta(),
-      jugadores: this.sala.listar(),
+      jugadores: this.sala.listar().map((j) => ({ ...j, fotoUrl: urlDeFoto(j.publico, j.foto) })),
     };
   }
 

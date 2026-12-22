@@ -70,6 +70,7 @@ export function Equipos({ datos, avisar }: { datos: MensajeControl; avisar: (t: 
                         if (nuevo !== null) void llamar('/api/control/sala/renombrar', { jugadorId: j.id, nombre: nuevo });
                       }}
                     >Renombrar</button>
+                    {j.fotoUrl && <button className="sec peque" onClick={() => void llamar('/api/control/sala/quitar-foto', { jugadorId: j.id })}>Quitar foto</button>}
                     <button className="sec peque" onClick={() => window.confirm(`¿Quitar a ${j.nombre}?`) && void llamar('/api/control/sala/quitar', { jugadorId: j.id })}>Quitar</button>
                   </li>
                 ))}
