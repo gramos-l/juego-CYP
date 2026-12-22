@@ -393,7 +393,8 @@ function Pregunta(props: {
         </span>
       </div>
       <div className="barra" aria-hidden="true"><i style={{ width: `${Math.min(100, (cuenta.ms / (total * 1000)) * 100)}%` }} /></div>
-      <p style={{ fontSize: 20, fontWeight: 600 }}>{info.pregunta}</p>
+      <p style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>{info.descripcion}</p>
+      <p style={{ fontSize: 18, fontWeight: 600 }}>{info.pregunta}</p>
 
       {!puedeResponder && <p>{datos.fase === 'ROBANDO' ? `Roba ${datos.equipos.find((e) => e.id === datos.ladronId)?.nombre ?? 'otro equipo'}.` : `Responde ${equipoDeLaLinea?.nombre}.`}</p>}
 

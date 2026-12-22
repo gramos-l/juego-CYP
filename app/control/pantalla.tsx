@@ -180,7 +180,7 @@ function App() {
                 {datos.fase === 'ROBANDO' ? `Roba ${ladron?.nombre}` : `Responde ${enTurno?.nombre}`}
               </span>
             </div>
-            <p style={{ fontSize: '1.6em', fontWeight: 700 }}>{info.pregunta}</p>
+            <p style={{ fontSize: '1.6em', fontWeight: 700 }}>{info.descripcion}</p>
             <div className={`reloj${ultimos ? ' urgente' : ''}`} role="timer" aria-live="off" style={{ fontSize: '9em' }}>{cuenta.segundos}</div>
             <div className="barra" aria-hidden="true"><i style={{ width: `${Math.min(100, (cuenta.ms / (total * 1000)) * 100)}%` }} /></div>
             {datos.prueba === 'cronologia' && enTurno && (
