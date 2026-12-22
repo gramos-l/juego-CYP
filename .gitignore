@@ -1,0 +1,48 @@
+# ---- Material de referencia (local, no se versiona) ----
+/prompt-la-ruleta-macbook.md
+/La ruleta de Carmencita y Pepe.html
+
+# ---- macOS ----
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# ---- Dependencias ----
+node_modules/
+.npm/
+*.tgz
+
+# ---- Compilado ----
+dist/
+build/
+out/
+*.tsbuildinfo
+.vite/
+
+# ---- Pruebas ----
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
+# ---- Datos de la partida (nunca al repositorio) ----
+# Su sitio real es ~/Library/Application Support/La Ruleta/,
+# pero se ignoran tambien aqui por si se generan en desarrollo.
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+copias/
+fotos/
+musica/
+registros/
+*.log
+
+# ---- Entorno ----
+.env
+.env.*
+!.env.example
