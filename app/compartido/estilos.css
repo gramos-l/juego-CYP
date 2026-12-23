@@ -21,14 +21,17 @@ body {
   font: 17px/1.5 'Figtree Variable', Figtree, system-ui, sans-serif; overflow-x: clip;
 }
 /* Fondo ilustrado (salón dorado con adornos de Navidad): apaisado para la tele y el DJ, vertical para los móviles.
-   Va en una capa fija porque iOS ignora background-attachment: fixed. El velo verde oscuro mantiene el contraste del texto crema. */
+   Va en una capa fija porque iOS ignora background-attachment: fixed. Sin velo: el texto que cae directo sobre la ilustración lleva sombra oscura para leerse. */
 body::before {
   content: ''; position: fixed; inset: 0; z-index: -1;
-  background: linear-gradient(rgba(10, 38, 28, 0.5), rgba(10, 38, 28, 0.68)), url(./fondo-tv.jpg) center / cover no-repeat;
+  background: url(./fondo-tv.jpg) center / cover no-repeat;
 }
 body.movil::before {
-  background: linear-gradient(rgba(10, 38, 28, 0.5), rgba(10, 38, 28, 0.68)), url(./fondo-movil.jpg) center top / cover no-repeat;
+  background: url(./fondo-movil.jpg) center top / cover no-repeat;
 }
+body { text-shadow: 0 1px 2px rgba(10, 30, 20, 0.95), 0 0 10px rgba(10, 30, 20, 0.8), 0 0 22px rgba(10, 30, 20, 0.55); }
+/* En lo que tiene fondo claro propio el texto es oscuro y la sombra sobra. */
+:is(svg, .tarjeta, .aviso, .eq, .quien button, button.sec, input, select, textarea, li.cancion, .fila-ranking) { text-shadow: none; }
 h1, h2, h3, .grande {
   font-family: 'Berkshire Swash', 'Figtree Variable', sans-serif; font-weight: 400; line-height: 1.05; margin: 0; text-wrap: balance;
 }
