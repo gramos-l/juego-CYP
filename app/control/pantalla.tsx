@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { StrictMode, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { MensajePantalla } from '../../servidor/juego';
 import '../compartido/estilos.css';
@@ -10,6 +10,7 @@ import { INFO_PRUEBA } from '../compartido/pruebas';
 import { DURACION_GIRO_MS, Ruleta } from '../compartido/ruleta';
 import { Sonidos, guardarAjustes, leerAjustes } from '../compartido/sonidos';
 import { useCuenta } from '../compartido/tiempo';
+import { Intro, hayIntro } from '../intro/Intro';
 
 /*
  * Pantalla para la tele (1920 × 1080, se lee a 3 metros). Es una ventana del propio Mac:
@@ -60,6 +61,9 @@ function App() {
   const [sonando, setSonando] = useState(false);
   const [ajustes, setAjustes] = useState(leerAjustes);
   const [revelada, setRevelada] = useState(true);
+  // La intro se ve una vez por apertura de la Pantalla; "Ver la intro" la repite.
+  const [verIntro, setVerIntro] = useState(() => hayIntro && sessionStorage.getItem('ruleta.intro.vista') !== '1');
+  const terminarIntro = useCallback(() => { sessionStorage.setItem('ruleta.intro.vista', '1'); setVerIntro(false); }, []);
   const [animarGiro, setAnimarGiro] = useState(false);
   const revelado = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -137,6 +141,7 @@ function App() {
   return (
     <div className="pantalla">
       <style>{CSS_PANTALLA}</style>
+      {verIntro && datos.fase === 'INICIO' && <Intro alTerminar={terminarIntro} />}
       <div className="adorno">{datos.fase === 'INICIO' || datos.fase === 'FINAL' ? <Belen /> : <Guirnalda />}</div>
 
       <header className="cabecera">
@@ -144,6 +149,7 @@ function App() {
         <div className="fila">
           {datos.fase !== 'INICIO' && datos.fase !== 'FINAL' && <span className="etiqueta">Ronda {datos.ronda} de {datos.totalRondas}</span>}
           {!conectado && <span className="etiqueta" style={{ background: '#b3202a', color: '#fff' }} role="status">Sin conexión</span>}
+          {hayIntro && datos.fase === 'INICIO' && <button className="peque sec" onClick={() => setVerIntro(true)}>Ver la intro</button>}
           {!sonando && <button className="peque" onClick={activarSonido}>Activar sonido</button>}
           {sonando && ajustes.silencio && <span className="etiqueta">Sonido apagado (M)</span>}
         </div>

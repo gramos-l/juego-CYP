@@ -46,3 +46,6 @@ registros/
 .env
 .env.*
 !.env.example
+
+# ---- Ilustraciones de la intro: retratan a los novios y a la familia; el repositorio es publico ----
+/app/intro/imagenes/
