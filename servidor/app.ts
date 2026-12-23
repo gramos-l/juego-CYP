@@ -104,7 +104,12 @@ const PAGINA_SIN_COMPILAR =
 /** Sirve las páginas compiladas de una carpeta; si falta, enseña un aviso en lugar de fallar. */
 async function servirPaginas(app: FastifyInstance, carpeta: string | undefined, paginas: Record<string, string>): Promise<void> {
   if (carpeta && existsSync(carpeta)) {
-    await app.register(fastifyStatic, { root: carpeta, index: false, wildcard: true, cacheControl: true, maxAge: '1h' });
+    // Los HTML nunca se guardan en caché: son los que apuntan a los JS con hash, y si el navegador conserva uno viejo
+    // sigue mostrando la versión anterior del juego tras recompilar. Lo demás lleva hash en el nombre: 1 hora basta.
+    await app.register(fastifyStatic, {
+      root: carpeta, index: false, wildcard: true, cacheControl: true, maxAge: '1h',
+      setHeaders: (res, ruta) => { if (ruta.endsWith('.html')) res.header('cache-control', 'no-cache'); },
+    });
     for (const [ruta, archivo] of Object.entries(paginas)) {
       app.get(ruta, async (_req, reply) => reply.header('cache-control', 'no-store').sendFile(archivo));
     }
