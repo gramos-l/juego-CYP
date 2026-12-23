@@ -494,4 +494,5 @@ function App() {
   );
 }
 
+document.body.classList.add('movil'); // elige el fondo vertical
 createRoot(document.getElementById('raiz')!).render(<StrictMode><App /></StrictMode>);
