@@ -126,3 +126,101 @@ describe('rutas del mando de Spotify', () => {
     expect(e.cuerpo).toMatchObject({ ok: true, datos: { estado: 'reproduciendo', volumen: 70 } });
   });
 });
+
+describe('Spotify sigue a la canción de la partida', () => {
+  let raiz: string;
+  let app: Aplicacion;
+  let srv: Servidores;
+  let scripts: string[];
+  let sonando: boolean;
+
+  const montar = async (spotifyAutomatico: boolean) => {
+    raiz = mkdtempSync(join(tmpdir(), 'ruleta-spotify-auto-'));
+    scripts = [];
+    sonando = false;
+    app = Aplicacion.abrir(raiz, {
+      csvInicial: CSV,
+      ejecutorSpotify: async (s) => {
+        scripts.push(s);
+        if (s.includes('play track') || s.startsWith('open location')) sonando = true;
+        return `${sonando ? 'playing' : 'paused'}\tT · A\t70`;
+      },
+    });
+    srv = await iniciarServidores({
+      aplicacion: app, ips: () => ['127.0.0.1'], puertoControl: 0, puertoJugadores: 0, direccionJugadores: '127.0.0.1',
+      limites: { entradas: [1000, 1000], mensajes: [1000, 1000] }, spotifyAutomatico,
+    });
+  };
+  afterEach(async () => {
+    for (const s of sockets.splice(0)) s.terminate();
+    await srv.cerrar();
+    app.cerrar();
+    rmSync(raiz, { recursive: true, force: true });
+  });
+
+  let n = 0;
+  const accion = (a: Record<string, unknown>) => pedir(srv.puertoControl, 'POST', '/api/control/accion', { id: `t${++n}`, accion: a });
+  /** La canción que debería estar sonando: la actual, o la primera del trío en Cronología. */
+  const esperada = () => {
+    const e = app.juego.partida.estado;
+    const c = e.prueba === 'cronologia' ? e.trio[0]! : e.cancionActual!;
+    return uriSpotify(app.catalogo.obtener(Number(c.id.slice(1)))!);
+  };
+  const reproducciones = () => scripts.filter((s) => s.includes('play track') || s.startsWith('open location'));
+
+  it('al pulsar «Poner la canción y empezar» suena la canción de la prueba', async () => {
+    await montar(true);
+    await accion({ tipo: 'empezar' });
+    await accion({ tipo: 'girar' });
+    expect(reproducciones()).toEqual([]); // girar no pone música
+    await accion({ tipo: 'empezarPrueba' });
+    expect(reproducciones()).toHaveLength(1);
+    expect(reproducciones()[0]).toContain(esperada());
+  });
+  it('al cambiar de canción durante la prueba, Spotify cambia a la nueva', async () => {
+    await montar(true);
+    await accion({ tipo: 'empezar' });
+    await accion({ tipo: 'girar' });
+    await accion({ tipo: 'empezarPrueba' });
+    await accion({ tipo: 'cambiarCancion' });
+    expect(reproducciones()).toHaveLength(2);
+    expect(reproducciones()[1]).toContain(esperada());
+  });
+  it('al cambiar antes de empezar, solo cambia si ya estaba sonando algo', async () => {
+    await montar(true);
+    await accion({ tipo: 'empezar' });
+    await accion({ tipo: 'girar' });
+    await accion({ tipo: 'cambiarCancion' });
+    expect(reproducciones()).toEqual([]); // no arranca la música antes de tiempo
+    sonando = true; // el DJ la había puesto a mano
+    await accion({ tipo: 'cambiarCancion' });
+    expect(reproducciones()).toHaveLength(1);
+    expect(reproducciones()[0]).toContain(esperada());
+  });
+  it('si Spotify falla, la acción vale igual y llega el aviso', async () => {
+    await montar(true);
+    app.cerrar();
+    rmSync(raiz, { recursive: true, force: true });
+    await srv.cerrar();
+    raiz = mkdtempSync(join(tmpdir(), 'ruleta-spotify-auto-'));
+    app = Aplicacion.abrir(raiz, { csvInicial: CSV, ejecutorSpotify: async () => { throw new Error('Not authorized to send Apple events (-1743)'); } });
+    srv = await iniciarServidores({
+      aplicacion: app, ips: () => ['127.0.0.1'], puertoControl: 0, puertoJugadores: 0, direccionJugadores: '127.0.0.1',
+      limites: { entradas: [1000, 1000], mensajes: [1000, 1000] }, spotifyAutomatico: true,
+    });
+    await accion({ tipo: 'empezar' });
+    await accion({ tipo: 'girar' });
+    const r = await accion({ tipo: 'empezarPrueba' });
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo).toMatchObject({ ok: true, avisoSpotify: expect.stringMatching(/Automatización/) });
+    expect(app.juego.partida.estado.fase).toBe('PRUEBA');
+  });
+  it('sin la opción (como en las pruebas) nunca toca Spotify', async () => {
+    await montar(false);
+    await accion({ tipo: 'empezar' });
+    await accion({ tipo: 'girar' });
+    await accion({ tipo: 'empezarPrueba' });
+    await accion({ tipo: 'cambiarCancion' });
+    expect(scripts).toEqual([]);
+  });
+});

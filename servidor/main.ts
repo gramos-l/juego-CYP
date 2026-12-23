@@ -36,6 +36,7 @@ async function main(): Promise<void> {
     puertoControl: Number(process.env.RULETA_PUERTO_CONTROL ?? 4100),
     puertoJugadores: Number(process.env.RULETA_PUERTO_JUGADORES ?? 4000),
     alSalir: () => void salir(0),
+    spotifyAutomatico: true,
   });
 
   // Mientras se juega, el Mac no se duerme. `-w` hace que caffeinate termine solo si este proceso muere.

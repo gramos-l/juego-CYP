@@ -36,6 +36,7 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
     async (a: Record<string, unknown>) => {
       const r = await accion(a);
       if (!r.ok) avisar(r.error);
+      else if ('avisoSpotify' in r && typeof r.avisoSpotify === 'string') avisar(r.avisoSpotify);
     },
     [avisar],
   );

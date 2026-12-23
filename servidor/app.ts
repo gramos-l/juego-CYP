@@ -36,6 +36,12 @@ export interface OpcionesServidores {
   /** Dirección donde escucha el puerto de jugadores. Por defecto, todas las interfaces. */
   direccionJugadores?: string;
   alSalir?: () => void;
+  /**
+   * Si es true, al empezar una prueba (o al cambiar de canción con la música en marcha) el servidor pone esa
+   * canción en la app de Spotify del Mac. Solo lo activa el arranque real: las pruebas automáticas no deben
+   * tocar el Spotify de nadie.
+   */
+  spotifyAutomatico?: boolean;
   /** Carpeta donde se guardan las fotos. Si no se da, se toma de `aplicacion`; sin ella no hay fotos. */
   carpetaFotos?: string;
   /** Selección de IP para el QR. Si no se da, se crea una con las IPs locales. */
@@ -354,8 +360,34 @@ async function crearAppControl(
     const id = esObjeto(cuerpo) ? validarIdAccion(cuerpo.id) : null;
     const accion = esObjeto(cuerpo) ? validarAccion(cuerpo.accion) : null;
     if (!id || !accion) return reply.code(400).send({ ok: false, error: 'Acción no válida.' });
-    return responder(reply, juego().desdeControl(id, accion));
+    const r = juego().desdeControl(id, accion);
+    if (r.ok && !r.duplicada && (accion.tipo === 'empezarPrueba' || accion.tipo === 'cambiarCancion')) {
+      const avisoSpotify = await sincronizarSpotify(accion.tipo);
+      if (avisoSpotify) return reply.send({ ...r, avisoSpotify });
+    }
+    return responder(reply, r);
   });
+
+  /**
+   * Pone en Spotify la canción que toca. En Cronología, la primera del trío (las otras dos las pone el DJ).
+   * Al cambiar de canción antes de empezar la prueba solo se cambia si ya estaba sonando algo: así no arranca
+   * la música antes de tiempo. Devuelve un aviso si no se pudo, o null.
+   */
+  async function sincronizarSpotify(tipo: 'empezarPrueba' | 'cambiarCancion'): Promise<string | null> {
+    const aplicacion = opciones.aplicacion;
+    if (!aplicacion || !opciones.spotifyAutomatico) return null;
+    const estado = juego().partida.estado;
+    const cancion = estado.prueba === 'cronologia' ? estado.trio[0] : estado.cancionActual;
+    if (!cancion) return null;
+    if (tipo === 'cambiarCancion' && estado.fase !== 'PRUEBA') {
+      const ahora = await aplicacion.spotify.estado();
+      if (!ahora.ok || ahora.datos.estado !== 'reproduciendo') return null;
+    }
+    const guardada = aplicacion.catalogo.obtener(Number(cancion.id.replace(/^c/, '')));
+    if (!guardada) return null;
+    const r = await aplicacion.spotify.reproducir(guardada);
+    return r.ok ? null : `Spotify: ${r.error}`;
+  }
 
   app.post('/api/control/deshacer', async (req, reply) => {
     const id = esObjeto(req.body) ? validarIdAccion(req.body.id) : null;
