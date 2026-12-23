@@ -96,7 +96,8 @@ label { font-weight: 600; }
 
 /* Adornos */
 .belen { display: block; width: 100%; height: clamp(190px, 24vw, 300px); object-fit: cover; object-position: 50% 100%; }
-.guirnalda { height: 46px; background: url(./guirnalda.svg) 0 0 repeat-x; }
+/* Guirnalda de acuarela (630×240, girada del original vertical): se repite a lo ancho y escala con la pantalla. */
+.guirnalda { height: clamp(60px, 7vw, 120px); background: url(./guirnalda.png) 0 0 / auto 100% repeat-x; }
 
 /* Ruleta */
 .ruleta { position: relative; margin-top: 12px; width: min(88vw, 460px); aspect-ratio: 1; }
