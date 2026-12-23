@@ -105,13 +105,6 @@ describe('canciones', () => {
     expect((await C('POST', '/api/control/boda/borrar', { id: r.cuerpo.cancion.id })).cuerpo.ok).toBe(true);
     expect((await C('POST', '/api/control/boda/borrar', { id: r.cuerpo.cancion.id })).estado).toBe(404);
   });
-  it('la URL de Spotify la construye el servidor', async () => {
-    const [con] = app.catalogo.listar('Another One Bites');
-    const r = await C('GET', `/api/control/canciones/spotify?id=${con!.id}`);
-    expect(r.cuerpo.url).toBe('https://open.spotify.com/track/1KPuohcXPmJYQfdyg9zKmR');
-    expect((await C('GET', '/api/control/canciones/spotify?id=99999')).estado).toBe(404);
-    expect((await C('GET', '/api/control/canciones/spotify?id=abc')).estado).toBe(404);
-  });
 });
 
 describe('partida nueva', () => {

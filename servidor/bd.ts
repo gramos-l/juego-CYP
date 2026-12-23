@@ -78,6 +78,19 @@ export const MIGRACIONES: readonly string[] = [
   ALTER TABLE jugadores ADD COLUMN foto INTEGER NOT NULL DEFAULT 0;
   UPDATE jugadores SET publico = lower(hex(randomblob(8)));
   `,
+  `
+  -- La pista exacta de Spotify de cada canción. «huella» guarda título, artista y enlace al emparejar:
+  -- si la canción se edita, la pista se vuelve a buscar.
+  CREATE TABLE spotify_pistas (
+    cancion_id INTEGER PRIMARY KEY REFERENCES canciones(id) ON DELETE CASCADE,
+    huella     TEXT    NOT NULL,
+    estado     TEXT    NOT NULL CHECK (estado IN ('ok', 'manual', 'no-encontrada')),
+    uri        TEXT,
+    titulo     TEXT,
+    artista    TEXT,
+    comprobada TEXT    NOT NULL
+  );
+  `,
 ];
 
 export const VERSION_ESQUEMA = MIGRACIONES.length;

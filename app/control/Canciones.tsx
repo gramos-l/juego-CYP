@@ -33,7 +33,7 @@ function MusicaPropia({ avisar, alCambiar }: { avisar: (t: string) => void; alCa
   return (
     <section className="tarjeta">
       <h2 className="grande" style={{ fontSize: 24 }}>Música propia</h2>
-      <p className="nota">Copia tus archivos (mp3, m4a, wav, ogg, flac) a esta carpeta y nómbralos «Artista - Título.mp3» o «Título - Artista.mp3». Reproducirlos es opcional: sin audio, se usa el enlace de Spotify.</p>
+      <p className="nota">Copia tus archivos (mp3, m4a, wav, ogg, flac) a esta carpeta y nómbralos «Artista - Título.mp3» o «Título - Artista.mp3». Reproducirlos es opcional: sin audio, la canción suena en Spotify.</p>
       {info && <p><code style={{ overflowWrap: 'anywhere' }}>{info.carpeta}</code><br />{info.archivos} archivos · {info.conAudio} canciones con audio</p>}
       <button className="sec" onClick={() => void buscar()}>Buscar archivos de música</button>
       {sin.length > 0 && (
@@ -140,7 +140,7 @@ export function Canciones({ avisar }: { avisar: (t: string) => void }) {
           <label style={{ flex: '2 1 200px' }}>Título<input name="titulo" defaultValue={editando?.titulo ?? nueva.titulo} required maxLength={150} /></label>
           <label style={{ flex: '2 1 160px' }}>Artista<input name="artista" defaultValue={editando?.artista ?? nueva.artista} required maxLength={150} /></label>
           <label style={{ flex: '0 1 90px' }}>Año<input name="anio" defaultValue={editando?.anio ?? nueva.anio} inputMode="numeric" pattern="\d{4}" required /></label>
-          <label style={{ flex: '2 1 220px' }}>Enlace de Spotify (opcional)<input name="enlace" defaultValue={editando?.enlace ?? nueva.enlace} /></label>
+          <label style={{ flex: '2 1 220px' }}>Enlace de la canción en Spotify (opcional: si no, se busca por título y artista)<input name="enlace" defaultValue={editando?.enlace ?? nueva.enlace} /></label>
           <button type="submit">{editando ? 'Guardar' : 'Añadir'}</button>
           {editando && <button type="button" className="sec" onClick={() => setEditando(null)}>Cancelar</button>}
         </form>

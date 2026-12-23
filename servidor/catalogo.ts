@@ -1,6 +1,6 @@
 /*
  * Lógica pura del catálogo de canciones: leer texto/CSV, validar, detectar duplicados,
- * exportar y construir el enlace a Spotify. Sin base de datos ni red.
+ * y exportar. Sin base de datos ni red.
  */
 
 export interface CancionNueva {
@@ -180,13 +180,3 @@ export function exportarTexto(canciones: ReadonlyArray<Pick<CancionNueva, 'titul
   return canciones.map((c) => `${c.titulo} - ${c.artista} (${c.anio})`).join('\n') + '\n';
 }
 
-// ---------- Spotify ----------
-
-/**
- * Enlace que se abre en la app de Spotify del Mac. Si la canción no tiene enlace directo
- * (o no es válido) se abre una búsqueda con título y artista.
- */
-export function enlaceSpotify(c: { titulo: string; artista: string; enlace: string | null }): string {
-  if (c.enlace !== null && enlaceValido(c.enlace)) return c.enlace;
-  return `https://open.spotify.com/search/${encodeURIComponent(`${c.titulo} ${c.artista}`)}`;
-}

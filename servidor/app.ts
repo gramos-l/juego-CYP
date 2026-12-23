@@ -1,4 +1,3 @@
-import { ORDENES_SPOTIFY } from './spotify';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -15,6 +14,7 @@ import { MAX_BYTES_FOTO } from './imagen';
 import { listarAudios, emparejar, rutaSegura, tipoDeAudio } from './musica';
 import { MAX_JUGADORES_POR_EQUIPO } from './sala';
 import { Red } from './red';
+import { registrarSpotify, trasAccion } from './spotify/rutas';
 import { Limitador, codigoCoincide, direccionesLocales, hostValido, hostsPermitidos, origenValido } from './seguridad';
 
 /*
@@ -37,9 +37,8 @@ export interface OpcionesServidores {
   direccionJugadores?: string;
   alSalir?: () => void;
   /**
-   * Si es true, al empezar una prueba (o al cambiar de canción con la música en marcha) el servidor pone esa
-   * canción en la app de Spotify del Mac. Solo lo activa el arranque real: las pruebas automáticas no deben
-   * tocar el Spotify de nadie.
+   * Si es true, al empezar una prueba (o al cambiar de canción durante ella) el servidor pone esa canción en
+   * el Spotify del DJ. Solo lo activa el arranque real.
    */
   spotifyAutomatico?: boolean;
   /** Carpeta donde se guardan las fotos. Si no se da, se toma de `aplicacion`; sin ella no hay fotos. */
@@ -361,33 +360,12 @@ async function crearAppControl(
     const accion = esObjeto(cuerpo) ? validarAccion(cuerpo.accion) : null;
     if (!id || !accion) return reply.code(400).send({ ok: false, error: 'Acción no válida.' });
     const r = juego().desdeControl(id, accion);
-    if (r.ok && !r.duplicada && (accion.tipo === 'empezarPrueba' || accion.tipo === 'cambiarCancion')) {
-      const avisoSpotify = await sincronizarSpotify(accion.tipo);
+    if (r.ok && !r.duplicada && opciones.aplicacion && opciones.spotifyAutomatico) {
+      const avisoSpotify = await trasAccion(opciones.aplicacion, accion);
       if (avisoSpotify) return reply.send({ ...r, avisoSpotify });
     }
     return responder(reply, r);
   });
-
-  /**
-   * Pone en Spotify la canción que toca. En Cronología, la primera del trío (las otras dos las pone el DJ).
-   * Al cambiar de canción antes de empezar la prueba solo se cambia si ya estaba sonando algo: así no arranca
-   * la música antes de tiempo. Devuelve un aviso si no se pudo, o null.
-   */
-  async function sincronizarSpotify(tipo: 'empezarPrueba' | 'cambiarCancion'): Promise<string | null> {
-    const aplicacion = opciones.aplicacion;
-    if (!aplicacion || !opciones.spotifyAutomatico) return null;
-    const estado = juego().partida.estado;
-    const cancion = estado.prueba === 'cronologia' ? estado.trio[0] : estado.cancionActual;
-    if (!cancion) return null;
-    if (tipo === 'cambiarCancion' && estado.fase !== 'PRUEBA') {
-      const ahora = await aplicacion.spotify.estado();
-      if (!ahora.ok || ahora.datos.estado !== 'reproduciendo') return null;
-    }
-    const guardada = aplicacion.catalogo.obtener(Number(cancion.id.replace(/^c/, '')));
-    if (!guardada) return null;
-    const r = await aplicacion.spotify.reproducir(guardada);
-    return r.ok ? null : `Spotify: ${r.error}`;
-  }
 
   app.post('/api/control/deshacer', async (req, reply) => {
     const id = esObjeto(req.body) ? validarIdAccion(req.body.id) : null;
@@ -570,32 +548,7 @@ function registrarGestion(app: FastifyInstance, aplicacion: Aplicacion): void {
       .header('x-content-type-options', 'nosniff')
       .send(formato === 'csv' ? aplicacion.boda.exportarCsv() : aplicacion.boda.exportarTexto());
   });
-  /** La URL de Spotify la construye el servidor a partir de la canción: el navegador no aporta ninguna. */
-  app.get('/api/control/canciones/spotify', async (req, reply) => {
-    const id = validarIdNumerico(Number((req.query as { id?: unknown }).id));
-    const url = id === null ? null : aplicacion.catalogo.urlSpotify(id);
-    return url === null ? reply.code(404).send({ ok: false, error: 'Esa canción no existe.' }) : { ok: true, url };
-  });
-
-  /** Mando de la app de Spotify. El navegador solo dice qué hacer; las pistas las pone el servidor a partir del catálogo. */
-  app.post('/api/control/spotify', async (req, reply) => {
-    const cuerpo = req.body;
-    if (!esObjeto(cuerpo)) return mala(reply);
-    const orden = ORDENES_SPOTIFY.find((o) => o === cuerpo.orden);
-    if (!orden) return mala(reply);
-    if (orden === 'reproducir') {
-      const id = validarIdNumerico(cuerpo.id);
-      const cancion = id === null ? null : aplicacion.catalogo.obtener(id);
-      if (!cancion) return reply.code(404).send({ ok: false, error: 'Esa canción no existe.' });
-      return responder(reply, await aplicacion.spotify.reproducir(cancion), 502);
-    }
-    if (orden === 'volumen') return responder(reply, await aplicacion.spotify.volumen(cuerpo.volumen as number), 400);
-    return responder(reply, await aplicacion.spotify.orden(orden), 502);
-  });
-  app.get('/api/control/spotify/estado', async (_req, reply) => {
-    const r = await aplicacion.spotify.estado();
-    return r.ok ? r : reply.code(502).send(r);
-  });
+  registrarSpotify(app, aplicacion, () => puertoDe(app));
 
   app.get('/api/control/partida/info', async () => ({ ok: true, enCurso: aplicacion.partidaEnCurso() }));
   app.post('/api/control/partida/nueva', async (req, reply) => {

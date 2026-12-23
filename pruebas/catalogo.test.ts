@@ -4,7 +4,6 @@ import {
   claveDe,
   clasificar,
   dividirLinea,
-  enlaceSpotify,
   enlaceValido,
   exportarCsv,
   exportarTexto,
@@ -118,14 +117,6 @@ describe('enlaces', () => {
     ]) {
       expect(enlaceValido(e), e).toBe(false);
     }
-  });
-  it('sin enlace directo se abre una búsqueda con el texto codificado', () => {
-    expect(enlaceSpotify({ titulo: 'Hung Up', artista: 'Madonna', enlace: null })).toBe('https://open.spotify.com/search/Hung%20Up%20Madonna');
-    expect(enlaceSpotify({ titulo: 'A&B/C?', artista: 'ñ', enlace: null })).toBe('https://open.spotify.com/search/A%26B%2FC%3F%20%C3%B1');
-  });
-  it('con enlace directo válido se usa; si no es válido se busca', () => {
-    expect(enlaceSpotify({ titulo: 'x', artista: 'y', enlace: ENLACE })).toBe(ENLACE);
-    expect(enlaceSpotify({ titulo: 'x', artista: 'y', enlace: 'javascript:alert(1)' })).toContain('/search/');
   });
 });
 

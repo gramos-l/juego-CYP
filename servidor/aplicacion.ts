@@ -1,4 +1,5 @@
-import { ControlSpotify, type Ejecutor } from './spotify';
+import { ClienteSpotify, almacenEnArchivo, type Red } from './spotify/cliente';
+import { ServicioSpotify } from './spotify/servicio';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -17,6 +18,7 @@ export interface Rutas {
   fotos: string;
   musica: string;
   registros: string;
+  spotify: string;
 }
 
 export function rutasDe(raiz: string): Rutas {
@@ -27,6 +29,7 @@ export function rutasDe(raiz: string): Rutas {
     fotos: join(raiz, 'fotos'),
     musica: join(raiz, 'musica'),
     registros: join(raiz, 'registros'),
+    spotify: join(raiz, 'spotify.json'),
   };
 }
 
@@ -40,8 +43,8 @@ export interface OpcionesAplicacion {
   /** Contenido de canciones.csv, para cargar la lista la primera vez. */
   csvInicial?: string;
   ahora?: () => number;
-  /** Cómo se habla con la app de Spotify. Las pruebas ponen uno falso para no tocar el Spotify real. */
-  ejecutorSpotify?: Ejecutor;
+  /** Red para hablar con Spotify. Las pruebas ponen una falsa: nunca se toca el Spotify real. */
+  redSpotify?: Red;
 }
 
 /** Equipos por defecto si se abre la app sin ninguna partida guardada. */
@@ -62,7 +65,9 @@ export class Aplicacion {
     readonly rutas: Rutas,
     private readonly opciones: OpcionesAplicacion,
   ) {
-    this.spotify = new ControlSpotify(opciones.ejecutorSpotify);
+    // El token vive en su propio archivo (no en la base): sobrevive a restaurar una copia y no viaja en ellas.
+    const cliente = new ClienteSpotify(almacenEnArchivo(rutas.spotify), opciones.redSpotify);
+    this.spotify = new ServicioSpotify(cliente, () => this.db);
   }
 
   static abrir(raiz: string, opciones: OpcionesAplicacion = {}): Aplicacion {
@@ -71,8 +76,8 @@ export class Aplicacion {
     return app;
   }
 
-  /** Mando de la app de Spotify del Mac. */
-  readonly spotify: ControlSpotify;
+  /** La cuenta de Spotify del DJ y la pista exacta de cada canción. */
+  readonly spotify: ServicioSpotify;
 
   get catalogo(): Catalogo {
     return this._catalogo;

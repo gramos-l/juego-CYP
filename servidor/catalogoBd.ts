@@ -7,7 +7,6 @@ import {
   MAX_LARGO_TEXTO,
   claveDe,
   clasificar,
-  enlaceSpotify,
   enlaceValido,
   exportarCsv,
   exportarTexto,
@@ -179,10 +178,5 @@ export class Catalogo {
       const poner = this.db.prepare('UPDATE canciones SET audio = ? WHERE id = ?');
       for (const [id, archivo] of emparejadas) poner.run(archivo, id);
     });
-  }
-
-  urlSpotify(id: number): string | null {
-    const c = this.obtener(id);
-    return c ? enlaceSpotify(c) : null;
   }
 }

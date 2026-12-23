@@ -135,14 +135,6 @@ describe('para la partida', () => {
     expect(lista.find((c) => c.id === `c${hung.id}`)).toBeUndefined();
     expect(lista.filter((c) => c.preferida)).toHaveLength(39); // 40 con enlace menos la desactivada
   });
-  it('la URL de Spotify la decide el servidor: enlace directo o búsqueda', () => {
-    cat.sembrarSiVacio(CSV);
-    const con = cat.listar('Another One Bites')[0]!;
-    const sin = cat.listar('Celebration')[0]!;
-    expect(cat.urlSpotify(con.id)).toBe('https://open.spotify.com/track/1KPuohcXPmJYQfdyg9zKmR');
-    expect(cat.urlSpotify(sin.id)).toBe('https://open.spotify.com/search/Celebration%20Kool%20%26%20The%20Gang');
-    expect(cat.urlSpotify(99999)).toBeNull();
-  });
 });
 
 describe('prioridad de canciones con enlace', () => {

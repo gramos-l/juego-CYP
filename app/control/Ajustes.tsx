@@ -4,6 +4,7 @@ import type { MensajeControl } from '../../servidor/juego';
 import { INFO_PRUEBA } from '../compartido/pruebas';
 import { guardarAjustes, leerAjustes } from '../compartido/sonidos';
 import { enviar, obtener } from './api';
+import { AjustesSpotify } from './Spotify';
 
 export interface InfoRed {
   ips: string[];
@@ -30,6 +31,7 @@ export function Ajustes({ datos, red, avisar, mostrarSiempre, alCambiarMostrarSi
       <Tele />
       <NuevaPartida datos={datos} avisar={avisar} alEmpezar={alEmpezar} />
       <Conexion red={red} avisar={avisar} jugadores={datos.jugadores.length} />
+      <AjustesSpotify avisar={avisar} />
       <Sonido />
       <section className="tarjeta">
         <h2 className="grande" style={{ fontSize: 24 }}>Una sola pantalla</h2>
