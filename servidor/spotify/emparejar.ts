@@ -35,15 +35,26 @@ export function tituloBase(titulo: string): string {
   return plano(
     titulo
       .replace(/\s*[([][^)\]]*[)\]]/g, '')
+      .replace(/(\d)\/\d+$/, '$1') // «Vol. 52/66» → «Vol. 52»
       .replace(/\s+-\s+.*$/, '')
       .replace(/\s+(feat\.?|ft\.?|featuring)\s+.*$/i, ''),
   );
 }
 
-/** «J Balvin y Willy William» → los dos por separado, y también el nombre entero («Kool & The Gang»). */
+/** «The Black Eyed Peas» y «Black Eyed Peas» son el mismo grupo: el artículo inicial no cuenta. */
+const sinArticulo = (nombre: string) => nombre.replace(/^\s*(the|los|las|el|la)\s+/i, '');
+
+/**
+ * «J Balvin y Willy William» → los dos por separado, y también el nombre entero («Kool & The Gang»).
+ * Cada nombre va sin artículo inicial y sin un número suelto al final («Juan Luis Guerra 4.40»).
+ */
 export function artistasDe(artista: string): string[] {
-  const partes = artista.split(/\s*(?:,|&|\+|\/|\s(?:y|e|and|feat\.?|ft\.?|featuring|con|with|x|vs\.?)\s)\s*/i);
-  return [...new Set([plano(artista), ...partes.map(plano)].filter((p) => p.length > 0))];
+  const partes = [artista, ...artista.split(/\s*(?:,|&|\+|\/|\s(?:y|e|and|feat\.?|ft\.?|featuring|con|with|x|vs\.?)\s)\s*/i)];
+  const nombres = partes.flatMap((p) => {
+    const base = sinArticulo(p);
+    return [plano(p), plano(base), plano(base.replace(/\s+[\d.]+$/, ''))];
+  });
+  return [...new Set(nombres.filter((p) => p.length > 0))];
 }
 
 /** Versiones que no son la canción original salvo que el título de la lista lo pida. */

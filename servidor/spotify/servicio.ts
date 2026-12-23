@@ -137,12 +137,13 @@ export class ServicioSpotify {
   /** Empareja todas las canciones que aún no lo están, de una en una para no saturar a Spotify. */
   async emparejarTodas(canciones: CancionGuardada[], forzar = false): Promise<Resultado<{ encontradas: number; sinEncontrar: number }>> {
     if (this.comprobacion) return { ok: false, error: 'Ya se están comprobando las canciones.' };
-    const pendientes = forzar ? canciones : canciones.filter((c) => !this.guardada(c));
+    // Sin forzar se miran las que no tienen pista todavía, y también las no encontradas (puede que ahora sí estén).
+    const pendientes = forzar ? canciones : canciones.filter((c) => this.guardada(c)?.estado !== 'ok' && this.guardada(c)?.estado !== 'manual');
     this.comprobacion = { hechas: 0, total: pendientes.length };
     this.ultimoError = null;
     try {
       for (const c of pendientes) {
-        const r = await this.emparejar(c, forzar);
+        const r = await this.emparejar(c, forzar || this.guardada(c)?.estado === 'no-encontrada');
         if (!r.ok) {
           this.ultimoError = r.error;
           return r;

@@ -52,6 +52,18 @@ describe('emparejar una canción con su pista', () => {
       { uri: 'u', titulo: '(I\'ve Had) The Time Of My Life - From "Dirty Dancing" Soundtrack', artistas: ['Bill Medley', 'Jennifer Warnes'] },
     )).toBe(true);
   });
+  it('casos reales de Spotify: «The», un número tras el artista y «Vol. 52/66»', () => {
+    expect(coincide({ titulo: 'I Gotta Feeling', artista: 'The Black Eyed Peas' }, { uri: 'u', titulo: 'I Gotta Feeling', artistas: ['Black Eyed Peas'] })).toBe(true);
+    expect(coincide({ titulo: 'La bilirrubina', artista: 'Juan Luis Guerra' }, { uri: 'u', titulo: 'La Bilirrubina', artistas: ['Juan Luis Guerra 4.40'] })).toBe(true);
+    expect(coincide(
+      { titulo: 'Quevedo: Bzrp Music Sessions, Vol. 52', artista: 'Bizarrap y Quevedo' },
+      { uri: 'u', titulo: 'Quevedo: Bzrp Music Sessions, Vol. 52/66', artistas: ['Bizarrap', 'Quevedo'] },
+    )).toBe(true);
+    // pero no otra sesión ni otro artista que solo empiece igual
+    expect(coincide({ titulo: 'Quevedo: Bzrp Music Sessions, Vol. 52', artista: 'Bizarrap' }, { uri: 'u', titulo: 'Shakira: Bzrp Music Sessions, Vol. 53', artistas: ['Bizarrap'] })).toBe(false);
+    expect(coincide({ titulo: 'Unity', artista: 'Queen' }, { uri: 'u', titulo: 'U.N.I.T.Y.', artistas: ['Queen Latifah'] })).toBe(false);
+    expect(coincide({ titulo: 'Unity', artista: 'Queen' }, { uri: 'u', titulo: 'Unity', artistas: ['Queen Latifah'] })).toBe(false);
+  });
   it('si ninguna coincide no elige nada (mejor callar que poner otra canción)', () => {
     expect(elegir({ titulo: 'Salomé', artista: 'Chayanne' }, [{ uri: 'x', titulo: 'Torero', artistas: ['Chayanne'] }])).toBeNull();
   });
