@@ -61,6 +61,8 @@ export function registrarSpotify(app: FastifyInstance, aplicacion: Aplicacion, p
     ok: true,
     clientId: spotify.cliente.clientId,
     conectado: spotify.cliente.conectado,
+    faltanPermisos: spotify.cliente.faltanPermisos,
+    ultimoError: spotify.ultimoError,
     redireccion: redireccion(),
     permisos: PERMISOS,
     comprobando: spotify.comprobando,

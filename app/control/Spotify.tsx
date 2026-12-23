@@ -130,6 +130,8 @@ export function MandoSpotify({ canciones, enPrueba, avisar }: { canciones: Array
 interface Cuenta {
   clientId: string | null;
   conectado: boolean;
+  faltanPermisos: boolean;
+  ultimoError: string | null;
   redireccion: string;
   comprobando: { hechas: number; total: number } | null;
 }
@@ -168,9 +170,18 @@ export function AjustesSpotify({ avisar }: { avisar: (t: string) => void }) {
     <section className="tarjeta" style={{ display: 'grid', gap: 10 }}>
       <h2 className="grande" style={{ fontSize: 24 }}>Spotify</h2>
       {cuenta.conectado ? (
-        <p className="fila">✓ Conectado con tu cuenta.
-          <button className="sec peque" onClick={async () => { await enviar('/api/control/spotify/desconectar'); void cargar(); }}>Desconectar</button>
-        </p>
+        <>
+          <p className="fila">✓ Conectado con tu cuenta.
+            <button className="sec peque" onClick={() => { window.location.href = '/spotify/conectar'; }}>Volver a conectar</button>
+            <button className="sec peque" onClick={async () => { await enviar('/api/control/spotify/desconectar'); void cargar(); }}>Desconectar</button>
+          </p>
+          {cuenta.faltanPermisos && (
+            <p className="aviso" role="alert">El juego necesita un permiso nuevo de Spotify. Pulsa «Volver a conectar» y acepta en la página de Spotify.</p>
+          )}
+          {cuenta.ultimoError && !cuenta.comprobando && (
+            <p className="aviso" role="alert">La comprobación se paró: {cuenta.ultimoError}</p>
+          )}
+        </>
       ) : (
         <>
           <ol className="nota" style={{ margin: 0, paddingLeft: 20 }}>

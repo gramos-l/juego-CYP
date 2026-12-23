@@ -86,6 +86,9 @@ function spotifyFalso(lista: Array<{ titulo: string; artista: string }>) {
     llamadas: [] as string[],
     tokens: 0,
     retos: new Map<string, string>(),
+    permisosDe: new Map<string, string>(),
+    /** Permisos del token en uso, como los guarda Spotify. */
+    permisos: '',
     dispositivos: [{ id: 'movil', type: 'Smartphone', is_active: false }, { id: 'mac', type: 'Computer', is_active: false }],
     sonando: null as PistaFalsa | null,
     reproduciendo: false,
@@ -110,14 +113,19 @@ function spotifyFalso(lista: Array<{ titulo: string; artista: string }>) {
         const calculado = createHash('sha256').update(f.get('code_verifier') ?? '').digest('base64url');
         if (!reto || reto !== calculado) return resp(400, { error: 'invalid_grant' });
       } else if (f.get('refresh_token') !== 'refresco') return resp(400, { error: 'invalid_grant' });
+      if (f.get('grant_type') === 'authorization_code') estado.permisos = estado.permisosDe.get(f.get('code') ?? '') ?? '';
       estado.tokens++;
-      return resp(200, { access_token: `acceso${estado.tokens}`, refresh_token: 'refresco', expires_in: 3600 });
+      return resp(200, { access_token: `acceso${estado.tokens}`, refresh_token: 'refresco', expires_in: 3600, scope: estado.permisos });
     }
     if (estado.caducarAccess) {
       estado.caducarAccess = false;
       return resp(401, { error: { status: 401, message: 'The access token expired' } });
     }
     const ruta = u.pathname.replace('/v1', '');
+    // Como el Spotify real: buscar «en el país de la cuenta» exige user-read-private.
+    if (u.searchParams.get('market') === 'from_token' && !estado.permisos.split(' ').includes('user-read-private')) {
+      return resp(403, { error: { status: 403, message: 'Insufficient client scope' } });
+    }
     if (ruta === '/search') {
       const q = plano(u.searchParams.get('q') ?? '');
       return resp(200, { tracks: { items: catalogo.filter((p) => q.includes(plano(p.name.replace(' - Live', '')))).slice(0, 10).map(pistaJson) } });
@@ -152,6 +160,7 @@ function spotifyFalso(lista: Array<{ titulo: string; artista: string }>) {
     const u = new URL(urlInicio);
     const code = `codigo${estado.retos.size}`;
     estado.retos.set(code, u.searchParams.get('code_challenge') ?? '');
+    estado.permisosDe.set(code, u.searchParams.get('scope') ?? '');
     return { code, state: u.searchParams.get('state') ?? '', redirect: u.searchParams.get('redirect_uri') ?? '' };
   };
   return { red, estado, iniciarSesion, catalogo, uriDe: (titulo: string, artista: string) => `spotify:track:${idDe(titulo + artista)}` };
@@ -180,7 +189,7 @@ describe('ClienteSpotify', () => {
     if (!url.ok) throw new Error(url.error);
     const q = new URL(url.datos).searchParams;
     expect(q.get('code_challenge_method')).toBe('S256');
-    expect(q.get('scope')).toBe('user-read-playback-state user-modify-playback-state');
+    expect(q.get('scope')).toBe('user-read-playback-state user-modify-playback-state user-read-private');
     const vuelta = falso.iniciarSesion(url.datos);
     expect(await cliente.completarInicio(vuelta.code, 'estado-inventado')).toMatchObject({ ok: false });
     expect(await cliente.completarInicio(vuelta.code, vuelta.state)).toEqual({ ok: true, datos: null });
@@ -220,6 +229,18 @@ describe('ClienteSpotify', () => {
     expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/vuelve a conectar/) });
     expect(cliente.conectado).toBe(false);
     expect(cliente.clientId).toBe(ID_APP); // el Client ID se queda
+  });
+  it('una sesión sin el permiso de buscar por país pide volver a conectar', async () => {
+    const { cliente, falso, ruta } = await conectado();
+    expect(cliente.faltanPermisos).toBe(false);
+    // Una sesión de la versión anterior: sin «permisos» guardados y con un token al que Spotify no dio user-read-private.
+    const c = JSON.parse(readFileSync(ruta, 'utf8')) as Credenciales;
+    delete c.permisos;
+    almacenEnArchivo(ruta).guardar(c);
+    falso.estado.permisos = 'user-read-playback-state user-modify-playback-state';
+    expect(cliente.faltanPermisos).toBe(true);
+    const r = await cliente.pedir('GET', '/search?q=x&type=track&market=from_token');
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/Volver a conectar/) });
   });
   it('sin internet da un mensaje claro', async () => {
     raiz = mkdtempSync(join(tmpdir(), 'ruleta-spotify-cliente-'));
@@ -380,6 +401,15 @@ describe('Spotify en la partida', { timeout: 30_000 }, () => {
     await fetch(`http://127.0.0.1:${srv.puertoControl}/spotify/vuelta?code=${v.code}&state=${v.state}`);
     await esperarComprobacion();
     expect(app.spotify.guardada(app.catalogo.obtener(c.id)!)).toMatchObject({ estado: 'ok', uri: falso.uriDe(c.titulo, c.artista) });
+  });
+
+  it('si la comprobación de la lista se para, Ajustes dice por qué', async () => {
+    await montar();
+    falso.estado.permisos = 'user-read-playback-state'; // Spotify deja de dar el permiso de buscar por país
+    expect((await C('POST', '/api/control/spotify/comprobar', { forzar: true })).cuerpo.ok).toBe(true);
+    await esperarComprobacion();
+    const cuenta = (await C('GET', '/api/control/spotify/cuenta')).cuerpo;
+    expect(cuenta.ultimoError).toMatch(/Volver a conectar/);
   });
 
   it('sin conectar no toca la red y el mando lo dice', async () => {

@@ -5,7 +5,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
-export const PERMISOS = 'user-read-playback-state user-modify-playback-state';
+/**
+ * user-read-private: lo exige Spotify para buscar con `market=from_token` (solo canciones que se pueden oír en el
+ * país de la cuenta). Sin él, todas las búsquedas fallan con 403 «Insufficient client scope».
+ */
+export const PERMISOS = 'user-read-playback-state user-modify-playback-state user-read-private';
 const CUENTAS = 'https://accounts.spotify.com';
 const API = 'https://api.spotify.com/v1';
 /** Se renueva el token un minuto antes de que caduque. */
@@ -29,6 +33,8 @@ export interface Credenciales {
   accessToken?: string;
   /** Milisegundos (Date.now) en que caduca el accessToken. */
   caduca?: number;
+  /** Permisos que Spotify concedió al iniciar sesión. */
+  permisos?: string;
 }
 
 /** Dónde se guardan las credenciales. En la app real, un archivo que solo puede leer el usuario del Mac. */
@@ -84,6 +90,14 @@ export class ClienteSpotify {
 
   get conectado(): boolean {
     return Boolean(this.almacen.leer()?.refreshToken);
+  }
+
+  /** Conectado, pero con una sesión de antes que no tiene todos los permisos que el juego necesita ahora. */
+  get faltanPermisos(): boolean {
+    const c = this.almacen.leer();
+    if (!c?.refreshToken) return false;
+    const concedidos = (c.permisos ?? '').split(' ');
+    return PERMISOS.split(' ').some((p) => !concedidos.includes(p));
   }
 
   /** Cambiar el Client ID borra la sesión: era de otra app de Spotify. */
@@ -162,7 +176,9 @@ export class ClienteSpotify {
     const actual = this.almacen.leer();
     if (!actual) return { ok: false, error: 'Falta el Client ID.' };
     const refresh = typeof cuerpo.refresh_token === 'string' ? cuerpo.refresh_token : actual.refreshToken;
+    const permisos = typeof cuerpo.scope === 'string' ? cuerpo.scope : actual.permisos;
     this.almacen.guardar({
+      ...(permisos !== undefined ? { permisos } : {}),
       clientId: actual.clientId,
       accessToken: cuerpo.access_token,
       caduca: this.ahora() + Number(cuerpo.expires_in ?? 3600) * 1000,
@@ -227,6 +243,9 @@ function traducirError(estado: number, cuerpo: Record<string, unknown>, reintent
   if (motivo === 'PREMIUM_REQUIRED') return 'Spotify pide una cuenta Premium para controlar la reproducción.';
   if (estado === 404) return 'Spotify no tiene esa canción.';
   if (estado === 401) return 'La sesión de Spotify ya no vale: vuelve a conectar en Ajustes.';
+  if (estado === 403 && typeof error?.message === 'string' && /scope/i.test(error.message)) {
+    return 'A la conexión con Spotify le falta un permiso: pulsa «Volver a conectar» en Ajustes › Spotify.';
+  }
   if (estado === 403) return 'Spotify no deja hacer eso con esta cuenta (¿está añadida como usuario en tu app de Spotify?).';
   if (estado === 429) return `Spotify pide esperar ${reintentar ?? 'unos'} segundos antes de seguir.`;
   const mensaje = typeof error?.message === 'string' ? `: ${error.message}` : '';

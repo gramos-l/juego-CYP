@@ -60,6 +60,9 @@ export class ServicioSpotify {
     return this.comprobacion;
   }
 
+  /** Por qué se paró la última comprobación de la lista, si se paró (se enseña en Ajustes). */
+  ultimoError: string | null = null;
+
   // ---------- Pistas guardadas ----------
 
   /** La pista ya emparejada de una canción, si sigue valiendo (sin red). */
@@ -136,10 +139,14 @@ export class ServicioSpotify {
     if (this.comprobacion) return { ok: false, error: 'Ya se están comprobando las canciones.' };
     const pendientes = forzar ? canciones : canciones.filter((c) => !this.guardada(c));
     this.comprobacion = { hechas: 0, total: pendientes.length };
+    this.ultimoError = null;
     try {
       for (const c of pendientes) {
         const r = await this.emparejar(c, forzar);
-        if (!r.ok) return r;
+        if (!r.ok) {
+          this.ultimoError = r.error;
+          return r;
+        }
         this.comprobacion.hechas++;
       }
     } finally {
