@@ -142,6 +142,18 @@ export class Aplicacion {
     return this._juego.partida.estado.fase !== 'INICIO';
   }
 
+  /**
+   * Cambia el número o los nombres de los equipos antes de empezar, sin tocar los ajustes ya elegidos.
+   * Es una partida nueva con la misma configuración: la lista de jugadores se conserva y quien estaba en un
+   * equipo que desaparece queda «sin equipo». Con la partida ya empezada se rechaza: habría que tirar puntos y turnos.
+   */
+  async cambiarEquipos(nombres: unknown): Promise<Resultado> {
+    if (this.partidaEnCurso()) {
+      return { ok: false, error: 'La partida ya ha empezado. Para cambiar los equipos, empieza otra desde Ajustes → Partida nueva.' };
+    }
+    return this.nuevaPartida(nombres, this._juego.partida.estado.config);
+  }
+
   /** Empieza una partida nueva. Antes guarda una copia de seguridad de lo que hubiera. */
   async nuevaPartida(nombres: unknown, configParcial: Partial<Config> = {}): Promise<Resultado> {
     if (!Array.isArray(nombres)) return { ok: false, error: 'Faltan los equipos.' };

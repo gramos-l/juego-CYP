@@ -198,6 +198,7 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
             {datos.jugadores.some((j) => j.equipoId === '') && (
               <p className="aviso">Hay {datos.jugadores.filter((j) => j.equipoId === '').length} sin equipo. Haz los equipos en la pestaña Jugadores antes de empezar.</p>
             )}
+            <EquiposRapidos datos={datos} avisar={avisar} />
             <div className="fila">
               <button onClick={() => void hacer({ tipo: 'empezar' })}>Empezar la partida</button>
               <button className="sec" onClick={alAbrirAjustes}>Cambiar equipos y ajustes…</button>
@@ -288,6 +289,64 @@ function Final({ datos, hacer, alAbrirAjustes }: { datos: MensajeControl; hacer:
       )}
       <button className="sec" onClick={alAbrirAjustes}>Nueva partida…</button>
     </>
+  );
+}
+
+/** Cambia cuántos equipos hay (2 a 8) y cómo se llaman, solo antes de empezar. Es una partida nueva con los mismos ajustes. */
+function EquiposRapidos({ datos, avisar }: { datos: MensajeControl; avisar: (texto: string) => void }) {
+  const nombres = datos.equipos.map((e) => e.nombre);
+  const [abierto, setAbierto] = useState(false);
+  const [borrador, setBorrador] = useState<string[]>(nombres);
+  const [guardando, setGuardando] = useState(false);
+
+  const abrir = () => {
+    setBorrador(nombres);
+    setAbierto(true);
+  };
+  const poner = (n: number) => setBorrador((previo) => Array.from({ length: n }, (_, i) => previo[i] ?? `Equipo ${i + 1}`));
+  const sinCambios = borrador.length === nombres.length && borrador.every((n, i) => n.trim() === nombres[i]);
+
+  const guardar = async () => {
+    setGuardando(true);
+    const r = await enviar('/api/control/partida/equipos', { equipos: borrador.map((n) => n.trim()) });
+    setGuardando(false);
+    if (r.ok) {
+      setAbierto(false);
+      avisar('Equipos cambiados.');
+    } else avisar(r.error);
+  };
+
+  if (!abierto) {
+    return (
+      <p className="fila" style={{ margin: 0 }}>
+        <b>{nombres.length} equipos</b>
+        <button className="sec peque" onClick={abrir}>Cambiar número y nombres</button>
+      </p>
+    );
+  }
+  return (
+    <fieldset style={{ border: '2px solid var(--ink)', borderRadius: 14, padding: 12, display: 'grid', gap: 10, margin: 0 }}>
+      <legend style={{ fontWeight: 800, padding: '0 6px' }}>Equipos</legend>
+      <div className="fila">
+        <button className="sec peque" aria-label="Quitar un equipo" disabled={borrador.length <= 2} onClick={() => poner(borrador.length - 1)}>−</button>
+        <b aria-live="polite" style={{ minWidth: 110, textAlign: 'center' }}>{borrador.length} equipos</b>
+        <button className="sec peque" aria-label="Añadir un equipo" disabled={borrador.length >= 8} onClick={() => poner(borrador.length + 1)}>+</button>
+      </div>
+      <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+        {borrador.map((nombre, i) => (
+          <label key={i}>Equipo {i + 1}
+            <input value={nombre} maxLength={30} onChange={(e) => setBorrador((p) => p.map((n, j) => (j === i ? e.target.value : n)))} />
+          </label>
+        ))}
+      </div>
+      <p className="nota" style={{ margin: 0 }}>
+        Se conservan los jugadores y los ajustes. Quien estuviera en un equipo que desaparece queda sin equipo, y los móviles que ya habían entrado tendrán que volver a elegir su nombre.
+      </p>
+      <div className="fila">
+        <button className="peque" disabled={guardando || sinCambios || borrador.some((n) => n.trim() === '')} onClick={() => void guardar()}>Guardar equipos</button>
+        <button className="sec peque" onClick={() => setAbierto(false)}>Cancelar</button>
+      </div>
+    </fieldset>
   );
 }
 

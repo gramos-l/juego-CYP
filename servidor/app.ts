@@ -552,6 +552,11 @@ function registrarGestion(app: FastifyInstance, aplicacion: Aplicacion): void {
     return responder(reply, await aplicacion.nuevaPartida(req.body.equipos, config));
   });
 
+  app.post('/api/control/partida/equipos', async (req, reply) => {
+    if (!esObjeto(req.body)) return mala(reply);
+    return responder(reply, await aplicacion.cambiarEquipos(req.body.equipos));
+  });
+
   app.get('/api/control/copias', async () => ({ ok: true, copias: aplicacion.listarCopias() }));
   app.post('/api/control/copias/crear', async () => ({ ok: true, copia: await aplicacion.hacerCopia() }));
   app.post('/api/control/copias/restaurar', async (req, reply) => {

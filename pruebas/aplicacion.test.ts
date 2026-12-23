@@ -55,6 +55,44 @@ describe('continuar', () => {
   });
 });
 
+describe('cambiar equipos antes de empezar', () => {
+  it('cambia el número de equipos y conserva los ajustes elegidos', async () => {
+    const a = abrir();
+    await a.nuevaPartida(['A', 'B', 'C', 'D'], { rondas: 7, puntosRobo: 3 });
+    expect(await a.cambiarEquipos(['Rojos', 'Azules', 'Verdes', 'Amarillos', 'Morados', 'Naranjas'])).toEqual({ ok: true });
+    const e = a.juego.partida.estado;
+    expect(e.equipos.map((x) => x.nombre)).toEqual(['Rojos', 'Azules', 'Verdes', 'Amarillos', 'Morados', 'Naranjas']);
+    expect(e.config.rondas).toBe(7);
+    expect(e.config.puntosRobo).toBe(3);
+    expect(e.ordenTurnos).toHaveLength(6 * 7);
+  });
+  it('conserva a los jugadores y deja sin equipo a los de un equipo que desaparece', async () => {
+    const a = abrir();
+    const ana = a.juego.sala.anadir('Ana', 'e1');
+    const luis = a.juego.sala.anadir('Luis', 'e4');
+    if (!ana.ok || !luis.ok) throw new Error('alta');
+    expect(await a.cambiarEquipos(['X', 'Y'])).toEqual({ ok: true });
+    const porNombre = Object.fromEntries(a.juego.sala.listar().map((j) => [j.nombre, j.equipoId]));
+    expect(porNombre).toEqual({ Ana: 'e1', Luis: '' });
+  });
+  it('se rechaza con la partida empezada y no toca nada', async () => {
+    const a = abrir();
+    control(a, { tipo: 'empezar' });
+    const codigo = a.juego.sesion.codigo;
+    const r = await a.cambiarEquipos(['A', 'B', 'C']);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/ya ha empezado/);
+    expect(a.juego.sesion.codigo).toBe(codigo);
+  });
+  it('valida igual que una partida nueva (2 a 8 equipos con nombre)', async () => {
+    const a = abrir();
+    expect((await a.cambiarEquipos(['Solo uno'])).ok).toBe(false);
+    expect((await a.cambiarEquipos(Array.from({ length: 9 }, (_, i) => `E${i}`))).ok).toBe(false);
+    expect((await a.cambiarEquipos(['A', ''])).ok).toBe(false);
+    expect((await a.cambiarEquipos(undefined)).ok).toBe(false);
+  });
+});
+
 describe('partida nueva', () => {
   it('guarda antes una copia, cambia el código y avisa al servidor', async () => {
     const a = abrir();
