@@ -1,3 +1,4 @@
+import { ORDENES_SPOTIFY } from './spotify';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -542,6 +543,26 @@ function registrarGestion(app: FastifyInstance, aplicacion: Aplicacion): void {
     const id = validarIdNumerico(Number((req.query as { id?: unknown }).id));
     const url = id === null ? null : aplicacion.catalogo.urlSpotify(id);
     return url === null ? reply.code(404).send({ ok: false, error: 'Esa canción no existe.' }) : { ok: true, url };
+  });
+
+  /** Mando de la app de Spotify. El navegador solo dice qué hacer; las pistas las pone el servidor a partir del catálogo. */
+  app.post('/api/control/spotify', async (req, reply) => {
+    const cuerpo = req.body;
+    if (!esObjeto(cuerpo)) return mala(reply);
+    const orden = ORDENES_SPOTIFY.find((o) => o === cuerpo.orden);
+    if (!orden) return mala(reply);
+    if (orden === 'reproducir') {
+      const id = validarIdNumerico(cuerpo.id);
+      const cancion = id === null ? null : aplicacion.catalogo.obtener(id);
+      if (!cancion) return reply.code(404).send({ ok: false, error: 'Esa canción no existe.' });
+      return responder(reply, await aplicacion.spotify.reproducir(cancion), 502);
+    }
+    if (orden === 'volumen') return responder(reply, await aplicacion.spotify.volumen(cuerpo.volumen as number), 400);
+    return responder(reply, await aplicacion.spotify.orden(orden), 502);
+  });
+  app.get('/api/control/spotify/estado', async (_req, reply) => {
+    const r = await aplicacion.spotify.estado();
+    return r.ok ? r : reply.code(502).send(r);
   });
 
   app.get('/api/control/partida/info', async () => ({ ok: true, enCurso: aplicacion.partidaEnCurso() }));

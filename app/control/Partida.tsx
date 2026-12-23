@@ -5,6 +5,7 @@ import { colorDeEquipo } from '../compartido/equipos';
 import { INFO_PRUEBA } from '../compartido/pruebas';
 import type { Cuenta } from '../compartido/tiempo';
 import { accion, deshacer, enviar, obtener } from './api';
+import { MandoSpotify, reproducirEnSpotify } from './MandoSpotify';
 
 interface Props {
   datos: MensajeControl;
@@ -148,7 +149,6 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
               >
                 Mantén para ver (V)
               </button>
-              <button className="peque" onClick={() => void abrirSpotify()}>Abrir en Spotify</button>
               <button className="sec peque" onClick={async () => {
                 const c = datos.cancionOculta;
                 if (!c) return;
@@ -159,13 +159,15 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
                 <button className="sec peque" onClick={() => void hacer({ tipo: 'cambiarCancion' })}>Cambiar canción</button>
               )}
             </div>
+            <MandoSpotify cancionId={datos.cancionOculta.id} avisar={avisar} />
+            <button className="sec peque" style={{ width: 'fit-content' }} onClick={() => void abrirSpotify()}>Abrir la página en el navegador</button>
             {tieneAudio && idCancion !== null && (
               <div className="fila">
                 <audio ref={reproductor} controls preload="none" src={`/api/control/musica/audio?id=${idCancion}`} aria-label="Audio propio de la canción" style={{ flex: '1 1 200px' }} />
                 <label className="fila">Volumen<input type="range" min={0} max={1} step={0.05} value={volumen} onChange={(e) => setVolumen(Number(e.target.value))} style={{ width: 90 }} /></label>
               </div>
             )}
-            <p className="nota">Spotify puede enseñar el título: déjalo en la pantalla del Mac, no en la tele.</p>
+            <p className="nota">Spotify enseña el título de la canción: déjalo en la pantalla del Mac, no en la tele.</p>
           </div>
         )}
 
@@ -177,11 +179,12 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
                 <li key={c.id}>
                   <span className="fila" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
                     <span><b>{c.titulo}</b> · {c.artista}<br /><span className="grande">{verCancion ? c.anio : '····'}</span></span>
-                    <button className="peque" onClick={() => void abrirSpotify(c.id)} aria-label={`Abrir ${c.titulo} en Spotify`}>Spotify</button>
+                    <button className="peque" onClick={() => void reproducirEnSpotify(c.id, avisar)} aria-label={`Poner ${c.titulo} en Spotify`}>▶</button>
                   </span>
                 </li>
               ))}
             </ol>
+            <MandoSpotify avisar={avisar} />
             <div className="fila">
               <button className="sec peque" onPointerDown={() => setMirando(true)} onPointerUp={() => setMirando(false)} onPointerLeave={() => setMirando(false)} onPointerCancel={() => setMirando(false)} onContextMenu={(e) => e.preventDefault()} aria-pressed={mirando} style={{ touchAction: 'none', userSelect: 'none' }}>Mantén para ver los años (V)</button>
               {(datos.fase === 'GIRANDO' || datos.fase === 'PRUEBA') && (

@@ -1,3 +1,4 @@
+import { ControlSpotify, type Ejecutor } from './spotify';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -39,6 +40,8 @@ export interface OpcionesAplicacion {
   /** Contenido de canciones.csv, para cargar la lista la primera vez. */
   csvInicial?: string;
   ahora?: () => number;
+  /** Cómo se habla con la app de Spotify. Las pruebas ponen uno falso para no tocar el Spotify real. */
+  ejecutorSpotify?: Ejecutor;
 }
 
 /** Equipos por defecto si se abre la app sin ninguna partida guardada. */
@@ -58,13 +61,18 @@ export class Aplicacion {
   private constructor(
     readonly rutas: Rutas,
     private readonly opciones: OpcionesAplicacion,
-  ) {}
+  ) {
+    this.spotify = new ControlSpotify(opciones.ejecutorSpotify);
+  }
 
   static abrir(raiz: string, opciones: OpcionesAplicacion = {}): Aplicacion {
     const app = new Aplicacion(rutasDe(raiz), opciones);
     app.arrancar();
     return app;
   }
+
+  /** Mando de la app de Spotify del Mac. */
+  readonly spotify: ControlSpotify;
 
   get catalogo(): Catalogo {
     return this._catalogo;
