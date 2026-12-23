@@ -68,8 +68,8 @@ export function MandoSpotify({ cancionId, avisar }: { cancionId?: string | undef
           <input
             type="range" min={0} max={100} step={5} value={volumen ?? 50} style={{ width: 100 }}
             onChange={(e) => setVolumen(Number(e.target.value))}
-            onPointerUp={() => volumen !== null && void mandar({ orden: 'volumen', volumen })}
-            onKeyUp={() => volumen !== null && void mandar({ orden: 'volumen', volumen })}
+            onPointerUp={(e) => { if (volumen !== null) void mandar({ orden: 'volumen', volumen }); e.currentTarget.blur(); }}
+            onKeyUp={(e) => { if (e.key.startsWith('Arrow') && volumen !== null) void mandar({ orden: 'volumen', volumen }); }}
           />
         </label>
       </div>

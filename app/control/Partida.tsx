@@ -15,11 +15,15 @@ interface Props {
   alAbrirAjustes: () => void;
 }
 
-/** ¿Está el foco en un campo de texto? Los atajos no deben actuar mientras se escribe. */
+/** Tipos de <input> que no se escriben: un deslizador, una casilla o un botón no deben bloquear los atajos. */
+const INPUTS_SIN_TEXTO = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file']);
+
+/** ¿Está el foco en un campo donde se escribe? Los atajos no deben actuar mientras se escribe. */
 export function escribiendo(destino: EventTarget | null): boolean {
   const el = destino as HTMLElement | null;
   if (!el) return false;
-  return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+  if (el.tagName === 'INPUT') return !INPUTS_SIN_TEXTO.has((el as HTMLInputElement).type);
+  return el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT';
 }
 
 export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes }: Props) {
