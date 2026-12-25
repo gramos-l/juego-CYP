@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "La ruleta de Carmencita y Pepe: juego musical por equipos en local",
+  "description": "La ruleta musical de los Rapallo: juego musical por equipos en local",
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",

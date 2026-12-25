@@ -122,7 +122,7 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
         )}
         {info && (
           <p className="etiqueta" style={{ background: info.color, color: info.tinta }}>
-            <span aria-hidden="true">{info.icono}</span> {info.nombre} · {datos.ajustePrueba?.puntos} {datos.ajustePrueba?.puntos === 1 ? 'pt' : 'pts'}
+            {info.nombre} · {datos.ajustePrueba?.puntos} {datos.ajustePrueba?.puntos === 1 ? 'pt' : 'pts'}
           </p>
         )}
 

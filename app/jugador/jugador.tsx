@@ -118,7 +118,7 @@ function Entrada({ inicial, alUnirse }: { inicial: Guardado; alUnirse: (g: Guard
     <>
       <Belen />
       <main style={{ maxWidth: 480, margin: '0 auto', padding: 16, display: 'grid', gap: 16 }}>
-        <h1 style={{ fontSize: 34, textAlign: 'center' }}>La ruleta de Carmencita y Pepe</h1>
+        <h1 style={{ fontSize: 34, textAlign: 'center' }}>La ruleta musical de los Rapallo</h1>
         <form
           className="tarjeta"
           style={{ display: 'grid', gap: 14 }}
@@ -282,7 +282,7 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
 
         {datos.fase === 'GIRANDO' && info && (
           <section className="tarjeta centro" style={{ display: 'grid', gap: 8, background: info.color, color: info.tinta }}>
-            <h2 style={{ fontSize: 40 }}><span aria-hidden="true">{info.icono}</span> {info.nombre}</h2>
+            <h2 style={{ fontSize: 40 }}>{info.nombre}</h2>
             <p>El DJ está poniendo la canción…</p>
           </section>
         )}
@@ -394,7 +394,7 @@ function Pregunta(props: {
   return (
     <section className="tarjeta" style={{ display: 'grid', gap: 12, background: info.color, color: info.tinta }}>
       <div className="fila" style={{ justifyContent: 'space-between' }}>
-        <h2 style={{ fontSize: 32 }}><span aria-hidden="true">{info.icono}</span> {info.nombre}</h2>
+        <h2 style={{ fontSize: 32 }}>{info.nombre}</h2>
         <span className="reloj" role="timer" aria-live="off" style={{ fontSize: 56, color: ultimos ? '#fff' : undefined, background: ultimos ? '#b3202a' : undefined, borderRadius: 14, padding: '0 10px' }}>
           {cuenta.segundos}
         </span>

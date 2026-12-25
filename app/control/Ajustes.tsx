@@ -123,7 +123,7 @@ function NuevaPartida({ datos, avisar, alEmpezar }: { datos: MensajeControl; avi
           <div key={p} className="fila" style={{ marginTop: 6 }}>
             <label className="fila" style={{ flex: '1 1 190px', cursor: 'pointer' }}>
               <input type="checkbox" checked={pruebas[p].activa} onChange={(e) => setPruebas((x) => ({ ...x, [p]: { ...x[p], activa: e.target.checked } }))} />
-              <span><span aria-hidden="true">{INFO_PRUEBA[p].icono}</span> {INFO_PRUEBA[p].nombre}</span>
+              <span>{INFO_PRUEBA[p].nombre}</span>
             </label>
             <label className="fila">Puntos
               <input type="number" min={0} max={20} value={pruebas[p].puntos} style={{ width: 74 }} onChange={(e) => setPruebas((x) => ({ ...x, [p]: { ...x[p], puntos: Number(e.target.value) } }))} />

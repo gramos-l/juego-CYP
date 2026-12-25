@@ -1,6 +1,6 @@
-# La ruleta de Carmencita y Pepe
+# La ruleta musical de los Rapallo
 
-Juego musical por equipos para la boda de Carmencita y Pepe. Se ejecuta
+Juego musical por equipos para la familia Rapallo. Se ejecuta
 entero en un MacBook: el Mac hace de servidor y los invitados juegan desde
 el movil escaneando un QR, por la wifi de casa. Sin nube ni cuentas.
 

@@ -73,7 +73,7 @@ function App() {
     <Guirnalda />
     <div style={{ maxWidth: 1280, margin: '0 auto', padding: '10px 16px 24px' }}>
       <header className="fila" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-        <h1>La ruleta de Carmencita y Pepe · Control</h1>
+        <h1>La ruleta musical de los Rapallo · Control</h1>
         <div className="fila">
           <span className="nota" style={{ fontWeight: 800 }}>Sala <code style={{ fontSize: 17 }}>{datos.codigo}</code></span>
           <button className="sec peque" onClick={() => window.open('/pantalla', 'pantalla-ruleta', 'popup,width=1280,height=720')}>Abrir Pantalla</button>

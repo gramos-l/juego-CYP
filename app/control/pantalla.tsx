@@ -145,7 +145,7 @@ function App() {
       <div className="adorno">{datos.fase === 'INICIO' || datos.fase === 'FINAL' ? <Belen /> : <Guirnalda />}</div>
 
       <header className="cabecera">
-        <h1 className="grande" style={{ fontSize: '1.5em' }}>La ruleta de Carmencita y Pepe</h1>
+        <h1 className="grande" style={{ fontSize: '1.5em' }}>La ruleta musical de los Rapallo</h1>
         <div className="fila">
           {datos.fase !== 'INICIO' && datos.fase !== 'FINAL' && <span className="etiqueta">Ronda {datos.ronda} de {datos.totalRondas}</span>}
           {!conectado && <span className="etiqueta" style={{ background: '#b3202a', color: '#fff' }} role="status">Sin conexión</span>}
@@ -169,7 +169,7 @@ function App() {
               {datos.fase === 'TURNO' && <p style={{ fontSize: '1.4em', fontWeight: 800 }}>¡Girad la ruleta desde el móvil!</p>}
               {datos.fase === 'GIRANDO' && revelada && info && (
                 <p className="grande" style={{ fontSize: '2.4em', background: info.color, color: info.tinta, borderRadius: '0.3em', padding: '0.1em 0.5em' }}>
-                  <span aria-hidden="true">{info.icono}</span> {info.nombre}
+                  {info.nombre}
                 </p>
               )}
               {datos.fase === 'GIRANDO' && !revelada && <p style={{ fontSize: '1.4em' }}>…</p>}
@@ -181,7 +181,7 @@ function App() {
         {(datos.fase === 'PRUEBA' || datos.fase === 'ROBANDO') && info && (
           <div className="prueba" style={{ background: info.color, color: info.tinta }}>
             <div className="fila" style={{ justifyContent: 'space-between', width: '100%' }}>
-              <h2 className="grande" style={{ fontSize: '2.6em' }}><span aria-hidden="true">{info.icono}</span> {info.nombre}</h2>
+              <h2 className="grande" style={{ fontSize: '2.6em' }}>{info.nombre}</h2>
               <span className="etiqueta" style={{ background: '#fff8e8', color: '#1d1712', boxShadow: 'inset 0 0 0 2px #1d1712' }}>
                 {datos.fase === 'ROBANDO' ? `Roba ${ladron?.nombre}` : `Responde ${enTurno?.nombre}`}
               </span>

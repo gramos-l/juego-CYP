@@ -85,7 +85,9 @@ export function Ruleta({ pruebas, objetivo, animar }: Props) {
                   fontSize="19"
                   fill={info.tinta}
                 >
-                  {info.icono} {info.corto}
+                  {info.corto.split('\n').map((linea, n, lineas) => (
+                    <tspan key={n} x="314" dy={n === 0 ? `${-(lineas.length - 1) * 0.55}em` : '1.1em'}>{linea}</tspan>
+                  ))}
                 </text>
               </g>
             );
