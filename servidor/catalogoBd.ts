@@ -160,10 +160,13 @@ export class Catalogo {
     return formato === 'csv' ? exportarCsv(todas) : exportarTexto(todas);
   }
 
-  /** Canciones activas con el formato que usa el motor (sin enlaces: no viajan por las vistas). */
-  paraPartida(): Cancion[] {
+  /**
+   * Canciones activas con el formato que usa el motor (sin enlaces: no viajan por las vistas). Con
+   * `tambienDesactivadas`, la lista entera: solo para la partida en espera que se crea al arrancar.
+   */
+  paraPartida({ tambienDesactivadas = false } = {}): Cancion[] {
     return this.listar()
-      .filter((c) => c.activa)
+      .filter((c) => tambienDesactivadas || c.activa)
       .map((c) => ({ id: `c${c.id}`, titulo: c.titulo, artista: c.artista, anio: c.anio, preferida: c.enlace !== null || c.audio !== null }));
   }
 

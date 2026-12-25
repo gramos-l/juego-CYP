@@ -15,6 +15,7 @@ Cosas que se eligieron por sencillez y son fáciles de cambiar.
 - Cada acción lleva un id de cliente único: reintentarla no la aplica dos veces.
 - Copias con `backup()` de SQLite (nunca copiando el archivo en uso); se conservan las 10 últimas.
 - Restaurar exige la base cerrada y guarda antes una copia `antes-de-restaurar`.
+- La partida en espera que se crea al arrancar (cuando no hay otra que continuar) no puede fallar: si fallara, el servidor no arrancaría y no habría Control para arreglar la lista. Si quedan menos de 3 canciones activas usa la lista entera, y «Año de la canción» solo entra si alguna canción es de 1950 a 2029. «Partida nueva» sí lo exige todo y explica qué falta.
 
 ## Red (`servidor/`)
 - Dos servidores Fastify: **Control y Pantalla** en `127.0.0.1` (solo el Mac) y **jugadores** en la red local. Las rutas de Control no existen en el puerto de los móviles, así que un invitado no puede abrirlas ni conociendo la dirección.

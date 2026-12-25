@@ -195,6 +195,56 @@ describe('borrar todos los datos', () => {
   });
 });
 
+/** Cierra la aplicación y estropea su última partida con una acción que ya no existe, como haría una versión antigua. */
+async function estropearUltimaPartida(a: Aplicacion): Promise<void> {
+  a.cerrar();
+  abiertas.splice(abiertas.indexOf(a), 1);
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(join(raiz, 'ruleta.sqlite'));
+  const { id } = db.prepare('SELECT id FROM partidas ORDER BY id DESC LIMIT 1').get() as { id: number };
+  db.prepare('INSERT INTO acciones (partida_id, n, id_cliente, tipo, accion, semilla) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, 999, 'c:antigua', 'accion', JSON.stringify({ tipo: 'robar', equipoId: 'e2' }), 1);
+  db.close();
+}
+
+describe('la partida en espera al arrancar', () => {
+  // Si el servidor no arranca, el DJ no puede entrar a Control a arreglar la lista: tiene que poder crearse siempre.
+  it('si el DJ había desactivado todas las canciones, arranca igual con la lista entera', async () => {
+    const a = abrir();
+    await a.nuevaPartida(['Renos', 'Estrellas'], {});
+    for (const c of a.catalogo.listar()) a.catalogo.activar(c.id, false);
+    await estropearUltimaPartida(a);
+
+    const b = abrir();
+    expect(b.juego.partida.estado.fase).toBe('INICIO');
+    expect(b.juego.partida.estado.equipos.map((e) => e.nombre)).toEqual(['Renos', 'Estrellas']);
+    expect(b.juego.partida.estado.canciones).toHaveLength(327);
+    // Las canciones siguen desactivadas: una partida nueva lo sigue explicando.
+    const r = await b.nuevaPartida(['A', 'B']);
+    expect(!r.ok && r.error).toMatch(/canciones/);
+  });
+  it('si ninguna canción activa es de 1950 a 2029, arranca sin «Año de la canción»', async () => {
+    const a = abrir();
+    await a.nuevaPartida(['Renos', 'Estrellas'], {});
+    for (const c of a.catalogo.listar()) a.catalogo.activar(c.id, false);
+    for (const anio of [1720, 1801, 1888]) a.catalogo.anadir({ titulo: `Clásica ${anio}`, artista: 'Orquesta', anio });
+    await estropearUltimaPartida(a);
+
+    const b = abrir();
+    const { canciones, config } = b.juego.partida.estado;
+    expect(canciones.map((c) => c.titulo)).toEqual(['Clásica 1720', 'Clásica 1801', 'Clásica 1888']);
+    expect(config.pruebas.decada.activa).toBe(false);
+    expect(config.pruebas.cronologia.activa).toBe(true);
+  });
+  it('lo mismo en el primer arranque, con una lista inicial sin canciones de esos años', () => {
+    const clasicas = 'título; artista; año\nPrimera; Orquesta; 1720\nSegunda; Orquesta; 1801\nTercera; Orquesta; 1888\n';
+    const a = Aplicacion.abrir(raiz, { csvInicial: clasicas });
+    abiertas.push(a);
+    expect(a.juego.partida.estado.canciones).toHaveLength(3);
+    expect(a.juego.partida.estado.config.pruebas.decada.activa).toBe(false);
+  });
+});
+
 describe('partida guardada con robo (reglas antiguas)', () => {
   it('no se reproduce a medias: se archiva con copia y se empieza otra con los mismos equipos', async () => {
     const a = abrir();

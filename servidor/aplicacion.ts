@@ -3,7 +3,7 @@ import { ServicioSpotify } from './spotify/servicio';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { CONFIG_POR_DEFECTO, PRUEBAS, validarConfig, type Config, type Equipo } from '../juego';
+import { CANCIONES_POR_ORDEN, CONFIG_POR_DEFECTO, PRUEBAS, tieneDecadaJugable, validarConfig, type Config, type Equipo } from '../juego';
 import { abrirBdConCopias, crearCopia, crearCopiaSincrona, listarCopias, restaurarCopia } from './copias';
 import type { Boda } from './boda';
 import { Catalogo } from './catalogoBd';
@@ -111,9 +111,27 @@ export class Aplicacion {
       return;
     }
     const nombres = Array.from({ length: EQUIPOS_POR_DEFECTO }, (_, i) => `Equipo ${i + 1}`);
-    const creada = this.crearSesion(nombres, CONFIG_POR_DEFECTO);
+    this._juego = this.crearJuego(this.crearSesionEnEspera(nombres));
+  }
+
+  /**
+   * La partida en espera que se crea al arrancar cuando no hay otra que continuar. Tiene que poder crearse
+   * siempre: si el servidor no arranca, el DJ no puede entrar a Control a arreglar la lista. Por eso no se
+   * exige lo que sí exige «Partida nueva»: si el DJ ha desactivado casi todas las canciones se usa la lista
+   * entera, y «Año de la canción» solo entra si alguna de esas canciones es de 1950 a 2029.
+   * Solo falla si la lista entera tiene menos de 3 canciones (y vacía se vuelve a cargar la inicial).
+   */
+  private crearSesionEnEspera(nombres: readonly string[]): Sesion {
+    const activas = this._catalogo.paraPartida();
+    const canciones = activas.length >= CANCIONES_POR_ORDEN ? activas : this._catalogo.paraPartida({ tambienDesactivadas: true });
+    const decada = CONFIG_POR_DEFECTO.pruebas.decada;
+    const config: Config = {
+      ...CONFIG_POR_DEFECTO,
+      pruebas: { ...CONFIG_POR_DEFECTO.pruebas, decada: { ...decada, activa: decada.activa && canciones.some((c) => tieneDecadaJugable(c.anio)) } },
+    };
+    const creada = this.crearSesion(nombres, config, canciones);
     if (!creada.ok) throw new Error(creada.error);
-    this._juego = this.crearJuego(creada.sesion);
+    return creada.sesion;
   }
 
   /**
@@ -131,12 +149,11 @@ export class Aplicacion {
       if (!antigua) return null;
       crearCopiaSincrona(this.db, this.rutas.copias, 'partida-no-recuperable');
       const equipos = JSON.parse(antigua.equipos) as Equipo[];
-      const creada = this.crearSesion(equipos.map((e) => e.nombre), CONFIG_POR_DEFECTO);
-      if (!creada.ok) throw new Error(creada.error);
-      new Sala(this.db, creada.sesion.partidaId, equipos.map((e) => e.id)).copiarDe(
+      const sesion = this.crearSesionEnEspera(equipos.map((e) => e.nombre));
+      new Sala(this.db, sesion.partidaId, equipos.map((e) => e.id)).copiarDe(
         new Sala(this.db, antigua.id, equipos.map((e) => e.id)),
       );
-      return creada.sesion;
+      return sesion;
     }
   }
 
@@ -144,9 +161,9 @@ export class Aplicacion {
     return new Juego({ db: this.db, sesion, ...(this.opciones.ahora ? { ahora: this.opciones.ahora } : {}) });
   }
 
-  private crearSesion(nombres: readonly string[], config: Config): Resultado<{ sesion: Sesion }> {
+  private crearSesion(nombres: readonly string[], config: Config, canciones = this._catalogo.paraPartida()): Resultado<{ sesion: Sesion }> {
     const equipos: Equipo[] = nombres.map((nombre, i) => ({ id: `e${i + 1}`, nombre }));
-    const r = Sesion.nueva(this.db, equipos, this._catalogo.paraPartida(), config);
+    const r = Sesion.nueva(this.db, equipos, canciones, config);
     return r.ok ? { ok: true, sesion: r.sesion } : r;
   }
 
