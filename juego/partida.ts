@@ -235,7 +235,9 @@ function evaluar(estado: Estado, respuesta: Respuesta): { acierto: boolean } | s
   const { prueba, cancionActual, trio } = estado;
   if (prueba === null || equipoEnTurno(estado) === null) return 'No hay prueba en curso.';
 
-  switch (respuesta.tipo) {
+  // Lo que llega por la red ya viene validado, pero una acción guardada por otra versión podría traer
+  // una respuesta que ya no existe: se rechaza en vez de romper al leer `acierto` de undefined.
+  switch (respuesta?.tipo) {
     case 'dj':
       return { acierto: respuesta.acierto };
     case 'orden': {
@@ -246,6 +248,8 @@ function evaluar(estado: Estado, respuesta: Respuesta): { acierto: boolean } | s
     case 'decada':
       if (prueba !== 'decada' || cancionActual === null) return 'Esta prueba no se responde con una década.';
       return { acierto: respuesta.decada === decadaDe(cancionActual.anio) };
+    default:
+      return 'Respuesta no válida.';
   }
 }
 
@@ -301,6 +305,7 @@ function resolverEmpate(estado: Estado, decision: 'compartida' | 'desempate'): P
   if (error) return error;
   if (estado.empate !== 'pendiente') return 'No hay un empate por resolver.';
   if (decision === 'compartida') return { ...estado, empate: 'compartida' };
+  if (decision !== 'desempate') return 'Decisión de empate no válida.';
 
   // Desempate: una ronda extra solo con los equipos empatados.
   return {

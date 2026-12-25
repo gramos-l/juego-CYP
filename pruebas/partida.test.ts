@@ -414,6 +414,22 @@ describe('corregir puntos con la partida terminada', () => {
   });
 });
 
+describe('acciones guardadas que ya no tienen sentido', () => {
+  // Lo que llega por la red ya viene filtrado, pero al reabrir la app se repiten las acciones guardadas,
+  // quizá por otra versión del juego. El motor tiene que rechazarlas sin romperse ni hacer otra cosa.
+  it('rechaza una respuesta de un tipo que no existe, o sin respuesta', () => {
+    const p = enPrueba();
+    for (const respuesta of [{ tipo: 'inventada' }, undefined, null]) {
+      const r = aplicar(p, { tipo: 'responder', respuesta } as unknown as Accion, azar);
+      expect(r.ok).toBe(false);
+    }
+  });
+  it('rechaza una decisión de empate que no existe en vez de tomarla por un desempate', () => {
+    const final = jugarHastaElFinal(partidaEmpezada({ equipos: 3, config: configCon({ rondas: 1 }) }));
+    expect(aplicar(final, { tipo: 'resolverEmpate', decision: 'otra' } as unknown as Accion, azar).ok).toBe(false);
+  });
+});
+
 describe('ajustes manuales', () => {
   it('suma y resta puntos sin bajar de cero', () => {
     let p = partidaEmpezada();
