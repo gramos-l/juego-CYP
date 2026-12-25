@@ -25,6 +25,16 @@ export function porAnio(canciones: readonly Cancion[]): Cancion[] {
   return [...canciones].sort((a, b) => a.anio - b.anio);
 }
 
+/** Décadas que se pueden contestar en la prueba de Década: los botones van de los 50 a los 2020. */
+export const DECADA_MINIMA = 1950;
+export const DECADA_MAXIMA = 2020;
+
+/** Si la canción se puede usar en la prueba de Década (una de 1783 no tendría botón). */
+export function tieneDecadaJugable(anio: number): boolean {
+  const d = decadaDe(anio);
+  return d >= DECADA_MINIMA && d <= DECADA_MAXIMA;
+}
+
 /** 1985 -> 1980, 2003 -> 2000. */
 export function decadaDe(anio: number): number {
   return Math.floor(anio / 10) * 10;

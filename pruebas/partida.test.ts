@@ -531,3 +531,39 @@ describe('invariantes', () => {
   });
 });
 
+
+describe('Década con canciones antiguas', () => {
+  it('no elige para Década una canción cuya década no tiene botón, pero sí para las demás pruebas', async () => {
+    const { tieneDecadaJugable } = await import('../juego/cronologia');
+    expect(tieneDecadaJugable(1680)).toBe(false);
+    expect(tieneDecadaJugable(1937)).toBe(false);
+    expect(tieneDecadaJugable(1950)).toBe(true);
+    expect(tieneDecadaJugable(2029)).toBe(true);
+    expect(tieneDecadaJugable(2030)).toBe(false);
+  });
+
+  it('en una partida solo de Década las de 1680 y 1937 no salen nunca, ni al girar ni al cambiar', () => {
+    const lista = canciones(40).map((c, i) => (i < 20 ? { ...c, anio: i % 2 === 0 ? 1680 : 1937 } : c));
+    const r = crearPartida(equipos(2), lista, configCon({ rondas: 30 }, 'decada'));
+    if (!r.ok) throw new Error(r.error);
+    let p = ok(r.partida, { tipo: 'empezar' });
+    const az = azarConSemilla(3);
+    for (let i = 0; i < 30; i++) {
+      p = ok(p, { tipo: 'girar' }, az);
+      expect(p.estado.cancionActual!.anio).toBeGreaterThanOrEqual(1950);
+      p = ok(p, { tipo: 'cambiarCancion' }, az);
+      expect(p.estado.cancionActual!.anio).toBeGreaterThanOrEqual(1950);
+      p = ok(ok(p, { tipo: 'empezarPrueba' }), { tipo: 'tiempoAgotado' });
+      if (p.estado.fase === 'ROBO') p = ok(p, { tipo: 'nadieRoba' });
+      p = ok(p, { tipo: 'siguiente' });
+    }
+  });
+
+  it('en Cronología las antiguas sí pueden salir', () => {
+    const lista = canciones(6).map((c, i) => (i < 3 ? { ...c, anio: 1680 + i * 100 } : c));
+    const r = crearPartida(equipos(2), lista, configCon({}, 'cronologia'));
+    if (!r.ok) throw new Error(r.error);
+    const p = ok(ok(r.partida, { tipo: 'empezar' }), { tipo: 'girar' }, azarConSemilla(1));
+    expect(p.estado.trio).toHaveLength(3);
+  });
+});

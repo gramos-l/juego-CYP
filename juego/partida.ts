@@ -1,6 +1,6 @@
 import { barajar, elegir } from './azar';
 import { validarConfig, validarEquipos } from './config';
-import { CANCIONES_POR_ORDEN, decadaDe, ordenCorrecto } from './cronologia';
+import { CANCIONES_POR_ORDEN, decadaDe, ordenCorrecto, tieneDecadaJugable } from './cronologia';
 import {
   PRUEBAS,
   type Accion,
@@ -10,6 +10,7 @@ import {
   type Equipo,
   type Estado,
   type Partida,
+  type Prueba,
   type Respuesta,
   type Resultado,
   type ResultadoAccion,
@@ -153,16 +154,18 @@ function empezar(estado: Estado): Paso {
 /**
  * Elige `cantidad` canciones que no hayan salido. Si no quedan bastantes, se vuelven a barajar todas
  * (menos las excluidas). Cuando se piden varias (Cronología) se intenta que sean de años distintos,
- * para que el orden correcto no sea ambiguo.
+ * para que el orden correcto no sea ambiguo. En Década solo valen canciones cuya década tenga botón.
  */
 function elegirCanciones(
   estado: Estado,
   azar: Azar,
   cantidad: number,
   excluidas: ReadonlySet<string>,
+  prueba: Prueba | null,
 ): { estado: Estado; canciones: Cancion[] } | string {
+  const sirve = (c: Cancion) => prueba !== 'decada' || tieneDecadaJugable(c.anio);
   const disponibles = (usadas: ReadonlySet<string>) =>
-    estado.canciones.filter((c) => !usadas.has(c.id) && !excluidas.has(c.id));
+    estado.canciones.filter((c) => !usadas.has(c.id) && !excluidas.has(c.id) && sirve(c));
 
   let usadas = estado.usadas;
   let rebarajadas = estado.rebarajadas;
@@ -195,7 +198,7 @@ function girar(estado: Estado, azar: Azar): Paso {
   const prueba = elegir(activas, azar);
 
   const cuantas = prueba === 'cronologia' ? CANCIONES_POR_ORDEN : 1;
-  const eleccion = elegirCanciones(estado, azar, cuantas, new Set());
+  const eleccion = elegirCanciones(estado, azar, cuantas, new Set(), prueba);
   if (typeof eleccion === 'string') return eleccion;
 
   return {
@@ -218,7 +221,7 @@ function cambiarCancion(estado: Estado, azar: Azar): Paso {
 
   const ids = new Set(actuales.map((c) => c.id));
   const sinActuales: Estado = { ...estado, usadas: estado.usadas.filter((id) => !ids.has(id)) };
-  const eleccion = elegirCanciones(sinActuales, azar, actuales.length, ids);
+  const eleccion = elegirCanciones(sinActuales, azar, actuales.length, ids, estado.prueba);
   if (typeof eleccion === 'string') return eleccion;
   return estado.prueba === 'cronologia'
     ? { ...eleccion.estado, trio: eleccion.canciones }
