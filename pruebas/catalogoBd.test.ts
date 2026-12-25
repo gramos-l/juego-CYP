@@ -18,9 +18,9 @@ afterEach(() => db.close());
 
 describe('lista inicial', () => {
   it('se carga una sola vez', () => {
-    expect(cat.sembrarSiVacio(CSV)).toBe(206);
+    expect(cat.sembrarSiVacio(CSV)).toBe(327);
     expect(cat.sembrarSiVacio(CSV)).toBe(0);
-    expect(cat.contar()).toBe(206);
+    expect(cat.contar()).toBe(327);
   });
   it('no siembra si ya hay canciones propias', () => {
     cat.anadir({ titulo: 'Mía', artista: 'Yo', anio: 2000 });
@@ -37,7 +37,7 @@ describe('buscar', () => {
   });
   it('busca por artista y por año', () => {
     expect(cat.listar('mecano').length).toBeGreaterThanOrEqual(4);
-    expect(cat.listar('2025').map((c) => c.titulo)).toEqual(['DtMF']);
+    expect(cat.listar('2025').map((c) => c.titulo)).toEqual(['DtMF', 'La plena (W Sound 05)']);
   });
   it('sin resultados devuelve una lista vacía', () => {
     expect(cat.listar('zzzzzz')).toEqual([]);
@@ -119,9 +119,9 @@ describe('importar', () => {
   it('exporta y reimporta en otra base sin perder nada', () => {
     cat.sembrarSiVacio(CSV);
     const otra = new Catalogo(abrirBd(':memory:'));
-    expect(otra.importar(cat.exportar('csv')).anadidas).toBe(206);
+    expect(otra.importar(cat.exportar('csv')).anadidas).toBe(327);
     expect(otra.listar().map((c) => [c.titulo, c.artista, c.anio, c.enlace])).toEqual(cat.listar().map((c) => [c.titulo, c.artista, c.anio, c.enlace]));
-    expect(cat.exportar('texto').split('\n')).toHaveLength(207);
+    expect(cat.exportar('texto').split('\n')).toHaveLength(328);
   });
 });
 
@@ -131,7 +131,7 @@ describe('para la partida', () => {
     const hung = cat.listar('Another One Bites')[0]!;
     cat.activar(hung.id, false);
     const lista = cat.paraPartida();
-    expect(lista).toHaveLength(205);
+    expect(lista).toHaveLength(326);
     expect(lista.find((c) => c.id === `c${hung.id}`)).toBeUndefined();
     expect(lista.filter((c) => c.preferida)).toHaveLength(39); // 40 con enlace menos la desactivada
   });

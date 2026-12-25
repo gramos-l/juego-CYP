@@ -264,7 +264,7 @@ describe('ClienteSpotify', () => {
 
 // ---------- Todo junto: el servidor y la partida ----------
 
-// Cada montaje comprueba las 206 canciones de la lista contra el Spotify falso: con la batería entera en paralelo tarda.
+// Cada montaje comprueba las 327 canciones de la lista contra el Spotify falso: con la batería entera en paralelo tarda.
 describe('Spotify en la partida', { timeout: 30_000 }, () => {
   let raiz: string;
   let app: Aplicacion;

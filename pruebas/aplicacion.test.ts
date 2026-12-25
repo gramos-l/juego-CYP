@@ -28,10 +28,10 @@ afterEach(() => {
 });
 
 describe('primer arranque', () => {
-  it('crea las carpetas, carga las 206 canciones y deja una partida vacía de 4 equipos', () => {
+  it('crea las carpetas, carga las 327 canciones y deja una partida vacía de 4 equipos', () => {
     const a = abrir();
     for (const c of ['copias', 'fotos', 'musica', 'registros']) expect(existsSync(join(raiz, c)), c).toBe(true);
-    expect(a.catalogo.contar()).toBe(206);
+    expect(a.catalogo.contar()).toBe(327);
     expect(a.juego.partida.estado.fase).toBe('INICIO');
     expect(a.juego.partida.estado.equipos.map((e) => e.nombre)).toEqual(['Equipo 1', 'Equipo 2', 'Equipo 3', 'Equipo 4']);
     expect(a.partidaEnCurso()).toBe(false);
@@ -51,7 +51,7 @@ describe('continuar', () => {
     expect(JSON.stringify(b.juego.partida.estado)).toBe(antes);
     expect(b.juego.sesion.codigo).toBe(codigo);
     expect(b.partidaEnCurso()).toBe(true);
-    expect(b.catalogo.contar()).toBe(206); // no se vuelve a sembrar
+    expect(b.catalogo.contar()).toBe(327); // no se vuelve a sembrar
   });
 });
 
@@ -109,7 +109,7 @@ describe('partida nueva', () => {
     const a = abrir();
     for (const c of a.catalogo.listar().slice(0, 150)) a.catalogo.activar(c.id, false);
     await a.nuevaPartida(['A', 'B']);
-    expect(a.juego.partida.estado.canciones).toHaveLength(56);
+    expect(a.juego.partida.estado.canciones).toHaveLength(177);
   });
   it('mezcla los ajustes recibidos con los de por defecto', async () => {
     const a = abrir();
@@ -189,7 +189,7 @@ describe('borrar todos los datos', () => {
     expect(existsSync(join(raiz, 'fotos', 'ana.jpg'))).toBe(false);
     expect(readdirSync(join(raiz, 'copias'))).toEqual([]);
     expect(readFileSync(join(raiz, 'musica', 'cancion.mp3'), 'utf8')).toBe('audio');
-    expect(a.catalogo.contar()).toBe(206); // lista inicial de nuevo, sin la canción propia
+    expect(a.catalogo.contar()).toBe(327); // lista inicial de nuevo, sin la canción propia
     expect(a.catalogo.listar('Zzz Título Propio')).toEqual([]);
     expect(a.juego.partida.estado.fase).toBe('INICIO');
   });

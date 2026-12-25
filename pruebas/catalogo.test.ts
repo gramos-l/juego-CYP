@@ -144,11 +144,11 @@ describe('exportar', () => {
 
 describe('la lista inicial (canciones.csv)', () => {
   const lectura = leerTexto(readFileSync(new URL('../canciones.csv', import.meta.url), 'utf8'));
-  it('trae 206 canciones válidas, de 1980 a 2025, sin errores', () => {
+  it('trae 327 canciones válidas, de 1680 a 2025, sin errores', () => {
     expect(lectura.errores).toEqual([]);
-    expect(lectura.filas).toHaveLength(206);
+    expect(lectura.filas).toHaveLength(327);
     const anios = lectura.filas.map((f) => f.anio);
-    expect(Math.min(...anios)).toBe(1980);
+    expect(Math.min(...anios)).toBe(1680);
     expect(Math.max(...anios)).toBe(2025);
   });
   it('no tiene canciones duplicadas', () => {

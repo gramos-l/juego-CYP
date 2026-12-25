@@ -48,7 +48,7 @@ describe('aislamiento de la gestión', () => {
 describe('canciones', () => {
   it('lista y busca sin tildes', async () => {
     const todas = await C('GET', '/api/control/canciones');
-    expect(todas.cuerpo.total).toBe(206);
+    expect(todas.cuerpo.total).toBe(327);
     const r = await C('GET', '/api/control/canciones?buscar=DEJAME');
     expect(r.cuerpo.canciones.map((c: { titulo: string }) => c.titulo)).toContain('Déjame');
   });
@@ -76,21 +76,21 @@ describe('canciones', () => {
     expect(vista.cuerpo.nuevas.map((n: { titulo: string }) => n.titulo)).toEqual(['Nueva uno']);
     expect(vista.cuerpo.duplicadas).toHaveLength(1);
     expect(vista.cuerpo.errores.map((e: { linea: number }) => e.linea)).toEqual([3, 4]);
-    expect(app.catalogo.contar()).toBe(206);
+    expect(app.catalogo.contar()).toBe(327);
     const hecho = await C('POST', '/api/control/canciones/importar', { texto });
     expect(hecho.cuerpo).toMatchObject({ ok: true, anadidas: 1, duplicadas: 1 });
-    expect(app.catalogo.contar()).toBe(207);
+    expect(app.catalogo.contar()).toBe(328);
   });
   it('acepta pegar la lista entera (más de 8 KB) en la importación', async () => {
     const r = await C('POST', '/api/control/canciones/previsualizar', { texto: CSV + CSV });
     expect(r.estado).toBe(200);
-    expect(r.cuerpo.duplicadas.length).toBeGreaterThanOrEqual(206);
+    expect(r.cuerpo.duplicadas.length).toBeGreaterThanOrEqual(327);
   });
   it('exporta CSV y texto con las cabeceras de descarga correctas', async () => {
     const csv = await pedir(srv.puertoControl, 'GET', '/api/control/canciones/exportar?formato=csv');
     expect(csv.estado).toBe(200);
     expect(String(csv.cuerpo).split('\n')[0]).toBe('título; artista; año; enlace');
-    expect(String(csv.cuerpo).trim().split('\n')).toHaveLength(207);
+    expect(String(csv.cuerpo).trim().split('\n')).toHaveLength(328);
     expect((await C('GET', '/api/control/canciones/exportar?formato=html')).estado).toBe(400);
     expect((await C('GET', '/api/control/canciones/exportar')).estado).toBe(400);
   });
@@ -179,14 +179,14 @@ describe('borrar todos los datos', () => {
     for (const cuerpo of [{}, { confirmacion: 'borrar' }, { confirmacion: true }, { confirmacion: 'BORRAR ' }, 'BORRAR']) {
       expect((await C('POST', '/api/control/borrar-todo', cuerpo)).estado, JSON.stringify(cuerpo)).toBe(400);
     }
-    expect(app.catalogo.contar()).toBe(206);
+    expect(app.catalogo.contar()).toBe(327);
   });
   it('con la confirmación borra y deja la app lista para empezar de cero', async () => {
     app.catalogo.anadir({ titulo: 'Zzz Propia', artista: 'Yo', anio: 2000 });
     await C('POST', '/api/control/accion', { id: 'b1', accion: { tipo: 'empezar' } });
     const r = await C('POST', '/api/control/borrar-todo', { confirmacion: 'BORRAR' });
     expect(r.estado).toBe(200);
-    expect(app.catalogo.contar()).toBe(206);
+    expect(app.catalogo.contar()).toBe(327);
     expect(app.catalogo.listar('Zzz Propia')).toEqual([]);
     expect(app.juego.partida.estado.fase).toBe('INICIO');
     expect((await C('GET', '/api/control/estado')).cuerpo.datos.fase).toBe('INICIO');
