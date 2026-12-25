@@ -418,7 +418,7 @@ function Pregunta(props: {
       {puedeResponder && datos.prueba === 'cronologia' && datos.trio && (
         <>
           <OrdenarCanciones canciones={datos.trio} orden={orden} alMover={mover} bloqueado={bloqueado} />
-          <button className="ok" disabled={bloqueado} onClick={() => { setEnviado(true); alResponder({ tipo: 'orden', ids: orden }); }}>
+          <button className="ok confirmar-fijo" disabled={bloqueado} onClick={() => { setEnviado(true); alResponder({ tipo: 'orden', ids: orden }); }}>
             Confirmar este orden
           </button>
         </>
@@ -426,14 +426,14 @@ function Pregunta(props: {
 
       {puedeResponder && datos.prueba === 'decada' && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+          <div className="decadas" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
             {DECADAS.map((d) => (
               <button key={d} className="sec" aria-pressed={decada === d} disabled={bloqueado} onClick={() => setDecada(d)}>
-                {nombreDecada(d)}
+                {decada === d ? '✓ ' : ''}{nombreDecada(d)}
               </button>
             ))}
           </div>
-          <button className="ok" disabled={decada === null || bloqueado} onClick={() => { setEnviado(true); alResponder({ tipo: 'decada', decada: decada as number }); }}>
+          <button className="ok confirmar-fijo" disabled={decada === null || bloqueado} onClick={() => { setEnviado(true); alResponder({ tipo: 'decada', decada: decada as number }); }}>
             Confirmar respuesta
           </button>
         </>
