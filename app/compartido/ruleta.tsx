@@ -19,6 +19,32 @@ export function gradosParaSector(indice: number, total: number): number {
   return (360 - (indice * ancho + ancho / 2)) % 360;
 }
 
+/**
+ * Cuándo animar la ruleta y cuándo enseñar el nombre de la prueba. Solo se anima al pasar de TURNO a
+ * GIRANDO; quien llega a mitad (un móvil que se reconecta) ve el resultado directamente. Todas las pantallas
+ * reciben la misma prueba del servidor, así que la ruleta para en el mismo sector en la tele y en los móviles.
+ */
+export function useGiro(fase: string | undefined): { animar: boolean; revelada: boolean } {
+  const anterior = useRef<string | undefined>(undefined);
+  const [estado, setEstado] = useState({ animar: false, revelada: true });
+  const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    const antes = anterior.current;
+    anterior.current = fase;
+    if (antes === fase) return;
+    clearTimeout(temporizador.current);
+    if (fase === 'GIRANDO' && antes === 'TURNO') {
+      setEstado({ animar: true, revelada: false });
+      temporizador.current = setTimeout(() => setEstado({ animar: true, revelada: true }), DURACION_GIRO_MS);
+    } else {
+      setEstado({ animar: false, revelada: true });
+    }
+  }, [fase]);
+  useEffect(() => () => clearTimeout(temporizador.current), []);
+  return estado;
+}
+
 interface Props {
   pruebas: readonly Prueba[];
   /** Prueba que ha elegido el servidor. El disco gira hasta dejarla bajo la aguja. */

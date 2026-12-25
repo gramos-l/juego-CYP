@@ -10,6 +10,7 @@ import { FotoPerfil } from './FotoPerfil';
 import { idAleatorio, urlWs, useConexion } from '../compartido/conexion';
 import { DECADAS, INFO_PRUEBA, nombreDecada } from '../compartido/pruebas';
 import { useCuenta } from '../compartido/tiempo';
+import { Ruleta, useGiro } from '../compartido/ruleta';
 
 /*
  * Página del móvil. Va por HTTP normal: nada de HTTPS, PWA, cámara en directo ni portapapeles moderno.
@@ -228,6 +229,7 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
   };
 
   const cuenta = useCuenta(datos?.reloj, recibidoEn);
+  const giro = useGiro(datos?.fase);
   if (!datos) return <main style={{ padding: 16 }}><p role="status">Conectando…</p></main>;
 
   const miEquipo = datos.equipos.find((e) => e.id === datos.miEquipoId);
@@ -281,9 +283,16 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
         )}
 
         {datos.fase === 'GIRANDO' && info && (
-          <section className="tarjeta centro" style={{ display: 'grid', gap: 8, background: info.color, color: info.tinta }}>
-            <h2 style={{ fontSize: 40 }}>{info.nombre}</h2>
-            <p>El DJ está poniendo la canción…</p>
+          <section className="centro" style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
+            <Ruleta pruebas={datos.pruebasActivas} objetivo={datos.prueba} animar={giro.animar} />
+            {giro.revelada ? (
+              <div className="tarjeta" style={{ display: 'grid', gap: 8, width: '100%', boxSizing: 'border-box', background: info.color, color: info.tinta }}>
+                <h2 style={{ fontSize: 36 }}>{info.nombre}</h2>
+                <p>El DJ está poniendo la canción…</p>
+              </div>
+            ) : (
+              <p className="grande" role="status" style={{ fontSize: 28 }}>Girando…</p>
+            )}
           </section>
         )}
 
