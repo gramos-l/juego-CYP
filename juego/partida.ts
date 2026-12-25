@@ -320,7 +320,18 @@ function ajustarPuntos(estado: Estado, equipoId: string, delta: number): Paso {
   const actuales = puntosDe(estado, equipoId);
   const aplicado = Math.max(delta, -actuales);
   if (aplicado === 0) return 'El equipo ya está a cero puntos.';
-  return sumarPuntos(estado, equipoId, aplicado, 'ajuste');
+  const ajustado = sumarPuntos(estado, equipoId, aplicado, 'ajuste');
+  // Con la partida terminada, corregir puntos puede cambiar quién gana: si no se recalcula, la pantalla
+  // anunciaría a un equipo que ya no va primero y la canción de la boda la elegiría el equipo equivocado.
+  return estado.fase === 'FINAL' ? recalcularFinal(estado, ajustado) : ajustado;
+}
+
+function recalcularFinal(antes: Estado, despues: Estado): Estado {
+  const nuevo = terminar(despues);
+  // Una victoria compartida que el DJ ya decidió se respeta mientras sigan empatados los mismos equipos.
+  const mismos = nuevo.ganadores.length === antes.ganadores.length && nuevo.ganadores.every((id) => antes.ganadores.includes(id));
+  if (antes.empate === 'compartida' && nuevo.empate === 'pendiente' && mismos) return { ...nuevo, empate: 'compartida' };
+  return nuevo;
 }
 
 function pausar(estado: Estado): Paso {

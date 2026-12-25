@@ -379,6 +379,41 @@ describe('empate', () => {
   });
 });
 
+describe('corregir puntos con la partida terminada', () => {
+  /** Partida de 3 equipos que termina con e1 ganando por 1 punto. */
+  const ganaE1 = () => jugarHastaElFinal(ok(partidaEmpezada({ equipos: 3, config: configCon({ rondas: 1 }) }), { tipo: 'ajustarPuntos', equipoId: 'e1', delta: 1 }));
+
+  it('si otro equipo pasa a ir primero, el ganador cambia (y con él quién elige canción para la boda)', () => {
+    const final = ganaE1();
+    expect(final.estado.ganadores).toEqual(['e1']);
+    const p = ok(final, { tipo: 'ajustarPuntos', equipoId: 'e2', delta: 2 });
+    expect(p.estado.ganadores).toEqual(['e2']);
+    expect(p.estado.empate).toBe('ninguno');
+  });
+  it('si la corrección deja un empate, el DJ vuelve a decidir cómo resolverlo', () => {
+    const p = ok(ganaE1(), { tipo: 'ajustarPuntos', equipoId: 'e2', delta: 1 });
+    expect(p.estado.ganadores).toEqual(['e1', 'e2']);
+    expect(p.estado.empate).toBe('pendiente');
+  });
+  it('una victoria compartida ya decidida se mantiene si siguen empatados los mismos equipos', () => {
+    let p = partidaEmpezada({ equipos: 3, config: configCon({ rondas: 1 }) });
+    for (const [equipoId, delta] of [['e1', 2], ['e2', 2], ['e3', 1]] as const) p = ok(p, { tipo: 'ajustarPuntos', equipoId, delta });
+    p = ok(jugarHastaElFinal(p), { tipo: 'resolverEmpate', decision: 'compartida' });
+    p = ok(p, { tipo: 'ajustarPuntos', equipoId: 'e3', delta: -1 });
+    expect(p.estado.ganadores).toEqual(['e1', 'e2']);
+    expect(p.estado.empate).toBe('compartida');
+    // Pero si se une otro equipo al empate, es otro empate: hay que volver a decidir.
+    p = ok(p, { tipo: 'ajustarPuntos', equipoId: 'e3', delta: 2 });
+    expect(p.estado.ganadores).toEqual(['e1', 'e2', 'e3']);
+    expect(p.estado.empate).toBe('pendiente');
+  });
+  it('deshacer la corrección devuelve el ganador de antes', () => {
+    const final = ganaE1();
+    const r = deshacer(ok(final, { tipo: 'ajustarPuntos', equipoId: 'e2', delta: 2 }));
+    expect(r.ok && r.partida.estado).toEqual(final.estado);
+  });
+});
+
 describe('ajustes manuales', () => {
   it('suma y resta puntos sin bajar de cero', () => {
     let p = partidaEmpezada();
