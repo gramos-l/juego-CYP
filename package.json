@@ -8,10 +8,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "tipos": "tsc --noEmit",
-    "build": "npm run build:servidor && npm run build:control && npm run build:jugador",
+    "build": "npm run build:servidor && npm run build:control && npm run build:jugador && npm run build:pantalla",
     "build:servidor": "vite build --config vite.servidor.config.ts",
     "build:control": "vite build --config vite.control.config.ts",
     "build:jugador": "vite build --config vite.jugador.config.ts",
+    "build:pantalla": "vite build --config vite.pantalla.config.ts",
     "start": "node dist/servidor/main.js"
   },
   "devDependencies": {

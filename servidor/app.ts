@@ -13,6 +13,7 @@ import type { Juego } from './juego';
 import { MAX_BYTES_FOTO } from './imagen';
 import { listarAudios, emparejar, rutaSegura, tipoDeAudio } from './musica';
 import { MAX_JUGADORES_POR_EQUIPO } from './sala';
+import { AjustesPantalla, type MensajePantallaConFormato } from './pantalla';
 import { Red } from './red';
 import { registrarSpotify, trasAccion } from './spotify/rutas';
 import { Limitador, codigoCoincide, direccionesLocales, hostValido, hostsPermitidos, origenValido } from './seguridad';
@@ -22,6 +23,8 @@ import { Limitador, codigoCoincide, direccionesLocales, hostValido, hostsPermiti
  *  - CONTROL (127.0.0.1): Control, Pantalla y todo lo que cambia la partida. Solo accesible desde el propio Mac.
  *  - JUGADORES (red local): solo entrar con el QR y las tres acciones de un móvil.
  * Así un invitado no puede abrir Control aunque conozca la dirección: no existe en su puerto.
+ * Excepción: la Pantalla también se puede abrir desde un iPad por la red, pero solo con la llave
+ * que enseña Control (ver `pantalla.ts`). Es de solo lectura: no cambia nada de la partida.
  */
 
 export interface OpcionesServidores {
@@ -46,7 +49,9 @@ export interface OpcionesServidores {
   /** Selección de IP para el QR. Si no se da, se crea una con las IPs locales. */
   red?: Red;
   /** Carpetas con las páginas compiladas. Si no existen, se muestra un aviso en su lugar. */
-  estaticos?: { control: string; jugador: string };
+  estaticos?: { control: string; jugador: string; pantalla?: string };
+  /** Formato y llave de la Pantalla. Si no se da, se crea uno con una llave aleatoria. */
+  pantalla?: AjustesPantalla;
   /** Límites por IP como [ráfaga, por segundo]. Se cambian en las pruebas. */
   limites?: { entradas?: [number, number]; mensajes?: [number, number]; fallosDeCodigo?: [number, number] };
 }
@@ -60,7 +65,17 @@ export interface Servidores {
 }
 
 /** Las mismas opciones, con `obtenerJuego` ya resuelto. */
-type OpcionesInternas = Omit<OpcionesServidores, 'obtenerJuego' | 'red'> & { obtenerJuego: () => Juego; red: Red };
+type OpcionesInternas = Omit<OpcionesServidores, 'obtenerJuego' | 'red' | 'pantalla'> & {
+  obtenerJuego: () => Juego;
+  red: Red;
+  pantalla: AjustesPantalla;
+};
+
+/** Lo que recibe cada Pantalla: la vista de la partida y el formato elegido por el DJ. */
+const mensajePantalla = (opciones: OpcionesInternas): MensajePantallaConFormato => ({
+  ...opciones.obtenerJuego().mensajePantalla(),
+  formato: opciones.pantalla.formato,
+});
 
 const CIERRE_CODIGO_ANTIGUO = 4410;
 const CIERRE_NO_AUTORIZADO = 4403;
@@ -162,9 +177,46 @@ function rutaDeFotos(app: FastifyInstance, carpeta: string | undefined): void {
   });
 }
 
+/**
+ * La Pantalla por la red, para un iPad. Todo pide la llave: la página en sí no tiene secretos, pero la vista
+ * lleva el código de la sala y la lista de invitados. La página y sus archivos se compilan aparte (dist/pantalla,
+ * bajo /pantalla/) para no mezclar en este puerto nada de Control.
+ */
+async function registrarPantallaEnRed(app: FastifyInstance, opciones: OpcionesInternas, pantallas: Set<WebSocket>): Promise<void> {
+  const carpeta = opciones.estaticos?.pantalla;
+  if (carpeta && existsSync(carpeta)) {
+    await app.register(fastifyStatic, { root: carpeta, prefix: '/pantalla/', decorateReply: false, index: false, maxAge: '1h' });
+    app.get('/pantalla', async (_req, reply) =>
+      reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(createReadStream(join(carpeta, 'pantalla.html'))));
+  } else {
+    app.get('/pantalla', async (_req, reply) => reply.type('text/html; charset=utf-8').send(PAGINA_SIN_COMPILAR));
+  }
+
+  const conLlave = async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!opciones.pantalla.llaveValida((req.query as { llave?: unknown }).llave)) {
+      return reply.code(403).send({ ok: false, error: 'Falta la llave de la Pantalla. Escanea el QR del DJ.' });
+    }
+    return undefined;
+  };
+  app.get('/api/pantalla/red', { preValidation: conLlave }, async () => ({ ok: true, url: opciones.red.estado(false).url }));
+  app.get('/api/pantalla/qr.svg', { preValidation: conLlave }, async (_req, reply) => {
+    const url = opciones.red.urlDeEntrada(opciones.obtenerJuego().sesion.codigo);
+    if (!url) return reply.code(404).send({ ok: false, error: 'No hay red.' });
+    const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    return reply.header('content-type', 'image/svg+xml').header('cache-control', 'no-store').send(svg);
+  });
+  // Sin llave se rechaza antes de abrir el WebSocket.
+  app.get('/ws/pantalla', { websocket: true, preValidation: conLlave }, (socket) => {
+    pantallas.add(socket);
+    enviar(socket, { tipo: 'estado', datos: mensajePantalla(opciones) });
+    socket.on('close', () => pantallas.delete(socket));
+  });
+}
+
 async function crearAppJugadores(
   opciones: OpcionesInternas,
   moviles: Map<WebSocket, string>,
+  pantallas: Set<WebSocket>,
 ): Promise<FastifyInstance> {
   const ips = opciones.ips ?? direccionesLocales;
   let app: FastifyInstance;
@@ -189,6 +241,7 @@ async function crearAppJugadores(
   };
 
   rutaDeFotos(app, opciones.carpetaFotos);
+  await registrarPantallaEnRed(app, opciones, pantallas);
   // La foto llega como JPEG en el cuerpo. El identificador privado y el código van en cabeceras, no en la URL.
   app.addContentTypeParser('image/jpeg', { parseAs: 'buffer', bodyLimit: MAX_BYTES_FOTO }, (_req, cuerpo, hecho) => hecho(null, cuerpo));
   const jugadorDeFoto = (req: FastifyRequest): string | null => {
@@ -343,8 +396,26 @@ async function crearAppControl(
 
   app.get('/ws/pantalla', { websocket: true }, (socket) => {
     pantallas.add(socket);
-    enviar(socket, { tipo: 'estado', datos: juego().mensajePantalla() });
+    enviar(socket, { tipo: 'estado', datos: mensajePantalla(opciones) });
     socket.on('close', () => pantallas.delete(socket));
+  });
+
+  /** Para abrir la Pantalla en el iPad: el enlace con la llave, su QR y el formato elegido. */
+  const enlacePantalla = (): string | null => {
+    const { url } = opciones.red.estado(false);
+    return url ? `${url}/pantalla?llave=${opciones.pantalla.llave}` : null;
+  };
+  app.get('/api/control/pantalla', async () => ({ ok: true, formato: opciones.pantalla.formato, url: enlacePantalla() }));
+  app.get('/api/control/pantalla/qr.svg', async (_req, reply) => {
+    const url = enlacePantalla();
+    if (!url) return reply.code(404).send({ ok: false, error: 'No hay red.' });
+    const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    return reply.header('content-type', 'image/svg+xml').header('cache-control', 'no-store').send(svg);
+  });
+  app.post('/api/control/pantalla/formato', async (req, reply) => {
+    const r = opciones.pantalla.elegir(esObjeto(req.body) ? req.body.formato : undefined);
+    if (r.ok) for (const s of pantallas) enviar(s, { tipo: 'estado', datos: mensajePantalla(opciones) });
+    return responder(reply, r);
   });
   app.get('/ws/control', { websocket: true }, (socket) => {
     controles.add(socket);
@@ -598,18 +669,18 @@ export async function iniciarServidores(entrada: OpcionesServidores): Promise<Se
   const obtenerJuego = entrada.obtenerJuego ?? (aplicacion ? () => aplicacion.juego : undefined);
   if (!obtenerJuego) throw new Error('Hace falta `obtenerJuego` o `aplicacion`.');
   const red = entrada.red ?? new Red(entrada.ips ?? direccionesLocales);
-  const opciones: OpcionesInternas = { ...entrada, obtenerJuego, red, ...(entrada.carpetaFotos ?? aplicacion?.rutas.fotos ? { carpetaFotos: (entrada.carpetaFotos ?? aplicacion?.rutas.fotos) as string } : {}), ips: entrada.ips ?? (() => red.ips()) };
+  const opciones: OpcionesInternas = { ...entrada, obtenerJuego, red, pantalla: entrada.pantalla ?? new AjustesPantalla(), ...(entrada.carpetaFotos ?? aplicacion?.rutas.fotos ? { carpetaFotos: (entrada.carpetaFotos ?? aplicacion?.rutas.fotos) as string } : {}), ips: entrada.ips ?? (() => red.ips()) };
 
   const moviles = new Map<WebSocket, string>();
   const pantallas = new Set<WebSocket>();
   const controles = new Set<WebSocket>();
 
-  const appJugadores = await crearAppJugadores(opciones, moviles);
+  const appJugadores = await crearAppJugadores(opciones, moviles, pantallas);
   const appControl = await crearAppControl(opciones, pantallas, controles, moviles);
 
   const difundir = (): void => {
     const juego = opciones.obtenerJuego();
-    const pantalla = juego.mensajePantalla();
+    const pantalla = mensajePantalla(opciones);
     for (const s of pantallas) enviar(s, { tipo: 'estado', datos: pantalla });
     const control = juego.mensajeControl();
     for (const s of controles) enviar(s, { tipo: 'estado', datos: control });

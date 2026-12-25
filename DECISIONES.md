@@ -66,3 +66,12 @@ Cosas que se eligieron por sencillez y son fáciles de cambiar.
 
 - Desaparecen las fases ROBO y ROBANDO, las acciones `robar`, `responderRobo` y `nadieRoba`, y los ajustes `robo`, `puntosRobo` y `segundosRobo`.
 - Una partida guardada con un robo en su historial ya no se puede reproducir: el juego guarda una copia y empieza otra con los mismos equipos y jugadores, como con cualquier partida de reglas antiguas.
+
+## Pantalla en un iPad
+
+**Pedido del DJ.** La Pantalla puede verse en un iPad por la wifi, además de en la tele, con una colocación propia.
+
+- Formato «Tele» (16:9, marcador a la derecha), «iPad» (4:3, marcador en una franja abajo y letra calculada también por el alto) o «Automático» (por la proporción de la pantalla; por debajo de 1,65 es iPad). Lo elige el DJ en Ajustes → Pantalla y cambia al momento. Vive en memoria: al reiniciar vuelve a Automático.
+- El iPad entra por el puerto de los jugadores, porque el de Control solo escucha en 127.0.0.1. Como la vista lleva el código de la sala y la lista de invitados, todo pide una llave aleatoria de 128 bits por arranque. Solo la enseña Control, en un QR. La página la guarda y la quita de la barra de direcciones.
+- La Pantalla del iPad se compila aparte (`dist/pantalla`, bajo `/pantalla/`) para que en el puerto de los jugadores no haya ningún archivo de Control.
+- Probado en 1194×834 (iPad Pro 11"), 1366×1024 (12,9") y 1920×1080. De paso se arreglaron dos cosas que se salían en la tele: Ordena por fecha (el reloj va ahora al lado de las canciones) y la pantalla final (ganador y marcador en dos columnas).

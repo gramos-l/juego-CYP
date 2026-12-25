@@ -8,6 +8,7 @@ import WebSocket from 'ws';
 import { cerrado, conectar, pedir, sockets } from './clienteRed';
 import { CONFIG_POR_DEFECTO, type Cancion, type Config } from '../juego';
 import { iniciarServidores, type OpcionesServidores, type Servidores } from '../servidor/app';
+import { AjustesPantalla } from '../servidor/pantalla';
 import { abrirBd } from '../servidor/bd';
 import { Juego } from '../servidor/juego';
 import { direccionesLocales } from '../servidor/seguridad';
@@ -77,7 +78,8 @@ describe('aislamiento de puertos', () => {
       expect(r.estado, ruta).toBe(404);
     }
     await expect(conectar(servidores.puertoJugadores, '/ws/control')).rejects.toMatchObject({ estado: 404 });
-    await expect(conectar(servidores.puertoJugadores, '/ws/pantalla')).rejects.toMatchObject({ estado: 404 });
+    // La Pantalla sí existe en este puerto (para el iPad), pero sin la llave se rechaza: ver «Pantalla en el iPad».
+    await expect(conectar(servidores.puertoJugadores, '/ws/pantalla')).rejects.toMatchObject({ estado: 403 });
   });
   it('el puerto de Control no escucha en la red local, solo en 127.0.0.1', async () => {
     await montar();
@@ -390,6 +392,61 @@ describe('partida completa por la red', () => {
     const r = await m2!.esperar((m) => m.id === 'rob' || m.tipo === 'error');
     expect(r.ok).not.toBe(true);
     expect(juego.partida.estado.fase).toBe('SOLUCION');
+  });
+});
+
+describe('Pantalla en el iPad', () => {
+  const LLAVE = 'f'.repeat(32);
+  const montarConLlave = () => montar(CONFIG_POR_DEFECTO, { pantalla: new AjustesPantalla(LLAVE) });
+
+  it('por la wifi solo se lee con la llave, y nunca con una parecida', async () => {
+    await montarConLlave();
+    const J = servidores.puertoJugadores;
+    for (const ruta of ['/api/pantalla/red', '/api/pantalla/red?llave=', `/api/pantalla/red?llave=${'e'.repeat(32)}`, `/api/pantalla/red?llave=${LLAVE}0`, '/api/pantalla/qr.svg']) {
+      expect((await pedir(J, 'GET', ruta)).estado, ruta).toBe(403);
+    }
+    await expect(conectar(J, `/ws/pantalla?llave=${'e'.repeat(32)}`)).rejects.toMatchObject({ estado: 403 });
+    expect((await pedir(J, 'GET', `/api/pantalla/red?llave=${LLAVE}`)).estado).toBe(200);
+    const pantalla = await conectar(J, `/ws/pantalla?llave=${LLAVE}`);
+    const m = await pantalla.esperar((x) => x.tipo === 'estado');
+    expect(m.datos).toMatchObject({ fase: 'INICIO', codigo: 'ABCD', formato: 'auto' });
+    expect(JSON.stringify(m.datos)).not.toContain('SECRETO'); // la misma vista sin secretos que la tele
+  });
+  it('Control da el enlace con la llave; ese enlace y el formato solo existen en el Mac', async () => {
+    await montarConLlave();
+    const r = await pedir(servidores.puertoControl, 'GET', '/api/control/pantalla');
+    expect(r.cuerpo).toMatchObject({ ok: true, formato: 'auto', url: `http://127.0.0.1:${servidores.puertoJugadores}/pantalla?llave=${LLAVE}` });
+    for (const ruta of ['/api/control/pantalla', '/api/control/pantalla/qr.svg']) {
+      expect((await pedir(servidores.puertoJugadores, 'GET', ruta)).estado, ruta).toBe(404);
+    }
+    expect((await pedir(servidores.puertoJugadores, 'POST', '/api/control/pantalla/formato', { formato: 'ipad' })).estado).toBe(404);
+  });
+  it('el DJ cambia el formato y llega al momento a la tele y al iPad', async () => {
+    await montarConLlave();
+    const tele = await conectar(servidores.puertoControl, '/ws/pantalla');
+    const ipad = await conectar(servidores.puertoJugadores, `/ws/pantalla?llave=${LLAVE}`);
+    await Promise.all([tele.esperar((x) => x.tipo === 'estado'), ipad.esperar((x) => x.tipo === 'estado')]);
+    expect((await pedir(servidores.puertoControl, 'POST', '/api/control/pantalla/formato', { formato: 'ipad' })).estado).toBe(200);
+    await tele.esperar((x) => x.datos?.formato === 'ipad');
+    await ipad.esperar((x) => x.datos?.formato === 'ipad');
+    // Y sigue recibiendo la partida: tras una acción del DJ el iPad ve la fase nueva con el formato elegido.
+    await accion({ tipo: 'empezar' });
+    await ipad.esperar((x) => x.datos?.fase === 'TURNO' && x.datos?.formato === 'ipad');
+  });
+  it('rechaza formatos que no existen', async () => {
+    await montarConLlave();
+    for (const formato of ['movil', '', 3, null]) {
+      expect((await pedir(servidores.puertoControl, 'POST', '/api/control/pantalla/formato', { formato })).estado, String(formato)).toBe(400);
+    }
+    expect((await pedir(servidores.puertoControl, 'GET', '/api/control/pantalla')).cuerpo).toMatchObject({ formato: 'auto' });
+  });
+  it('cada arranque tiene una llave distinta y larga', () => {
+    const a = new AjustesPantalla();
+    const b = new AjustesPantalla();
+    expect(a.llave).toMatch(/^[0-9a-f]{32}$/);
+    expect(a.llave).not.toBe(b.llave);
+    expect(a.llaveValida(b.llave)).toBe(false);
+    expect(a.llaveValida(a.llave)).toBe(true);
   });
 });
 

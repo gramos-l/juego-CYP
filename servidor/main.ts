@@ -32,7 +32,11 @@ async function main(): Promise<void> {
 
   const servidores = await iniciarServidores({
     aplicacion,
-    estaticos: { control: join(raizProyecto, 'dist', 'control'), jugador: join(raizProyecto, 'dist', 'jugador') },
+    estaticos: {
+      control: join(raizProyecto, 'dist', 'control'),
+      jugador: join(raizProyecto, 'dist', 'jugador'),
+      pantalla: join(raizProyecto, 'dist', 'pantalla'),
+    },
     puertoControl: Number(process.env.RULETA_PUERTO_CONTROL ?? 4100),
     puertoJugadores: Number(process.env.RULETA_PUERTO_JUGADORES ?? 4000),
     alSalir: () => void salir(0),

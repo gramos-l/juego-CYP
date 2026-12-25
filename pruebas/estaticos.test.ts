@@ -17,7 +17,11 @@ let ips: string[];
 async function arrancar(conPaginas: boolean) {
   const control = join(raiz, 'dist', 'control');
   const jugador = join(raiz, 'dist', 'jugador');
+  const pantalla = join(raiz, 'dist', 'pantalla');
   if (conPaginas) {
+    mkdirSync(join(pantalla, 'assets'), { recursive: true });
+    writeFileSync(join(pantalla, 'pantalla.html'), '<!doctype html><title>PANTALLA-IPAD</title>');
+    writeFileSync(join(pantalla, 'assets', 'p.js'), 'console.log("pantalla")');
     mkdirSync(join(control, 'assets'), { recursive: true });
     mkdirSync(join(jugador, 'assets'), { recursive: true });
     writeFileSync(join(control, 'control.html'), '<!doctype html><title>CONTROL</title>');
@@ -34,7 +38,7 @@ async function arrancar(conPaginas: boolean) {
     puertoControl: 0,
     puertoJugadores: 0,
     direccionJugadores: '127.0.0.1',
-    estaticos: { control, jugador },
+    estaticos: { control, jugador, pantalla },
   });
 }
 
@@ -62,10 +66,21 @@ describe('páginas', () => {
   });
   it('el puerto de los móviles no sirve las páginas ni el código de Control', async () => {
     await arrancar(true);
-    expect((await J('/pantalla')).estado).toBe(404);
     expect((await J('/control.html')).estado).toBe(404);
     expect((await J('/assets/c.js')).estado).toBe(404);
+    expect((await J('/pantalla/assets/c.js')).estado).toBe(404);
+    expect((await J('/pantalla/control.html')).estado).toBe(404);
     expect((await J('/assets/j.js')).estado).toBe(200);
+  });
+  it('la Pantalla del iPad sale de su propia carpeta, nunca de la de Control', async () => {
+    await arrancar(true);
+    const r = await J('/pantalla');
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo).toContain('PANTALLA-IPAD');
+    expect(r.cuerpo).not.toContain('<title>PANTALLA</title>');
+    expect((await J('/pantalla/assets/p.js')).estado).toBe(200);
+    // En el Mac sigue siendo la de Control.
+    expect((await C('/pantalla')).cuerpo).toContain('<title>PANTALLA</title>');
   });
   it('no se puede salir de la carpeta con rutas tramposas', async () => {
     await arrancar(true);

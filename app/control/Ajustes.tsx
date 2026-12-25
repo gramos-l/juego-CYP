@@ -28,7 +28,7 @@ type AjustePrueba = { activa: boolean; puntos: number; segundos: number };
 export function Ajustes({ datos, red, avisar, mostrarSiempre, alCambiarMostrarSiempre, alEmpezar }: Props) {
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <Tele />
+      <Pantalla avisar={avisar} />
       <NuevaPartida datos={datos} avisar={avisar} alEmpezar={alEmpezar} />
       <Conexion red={red} avisar={avisar} jugadores={datos.jugadores.length} />
       <AjustesSpotify avisar={avisar} />
@@ -51,10 +51,94 @@ export function Ajustes({ datos, red, avisar, mostrarSiempre, alCambiarMostrarSi
   );
 }
 
-function Tele() {
+type Formato = 'auto' | 'tele' | 'ipad';
+const FORMATOS: Array<[Formato, string, string]> = [
+  ['tele', 'Tele', 'Alargada (16:9), con el marcador a la derecha. Se abre en una ventana del Mac.'],
+  ['ipad', 'iPad', 'Más cuadrada (4:3), con el marcador abajo y letra más grande. Se abre en el iPad con el QR.'],
+  ['auto', 'Automático', 'Cada pantalla elige sola por su forma.'],
+];
+
+/** Dónde se ve la Pantalla: la tele (ventana del Mac) o un iPad por la wifi, y con qué colocación. */
+function Pantalla({ avisar }: { avisar: (t: string) => void }) {
+  const [info, setInfo] = useState<{ formato: Formato; url: string | null } | null>(null);
+  const leer = async () => {
+    const r = await obtener<{ formato: Formato; url: string | null }>('/api/control/pantalla');
+    if (r.ok) setInfo({ formato: r.formato, url: r.url });
+  };
+  useEffect(() => {
+    void leer();
+    const id = setInterval(() => void leer(), 5000); // la dirección cambia si el Mac cambia de wifi
+    return () => clearInterval(id);
+  }, []);
+  const elegir = async (formato: Formato) => {
+    const r = await enviar('/api/control/pantalla/formato', { formato });
+    if (!r.ok) avisar(r.error);
+    await leer();
+  };
+  // Ventana del tamaño de cada aparato para ver cómo queda sin tenerlo delante.
+  const vistaPrevia = (ancho: number, alto: number) => window.open('/pantalla', `vista-${ancho}`, `popup,width=${ancho},height=${alto}`);
+
   return (
-    <section className="tarjeta">
-      <h2 className="grande" style={{ fontSize: 24 }}>La tele</h2>
+    <section className="tarjeta" style={{ display: 'grid', gap: 12 }}>
+      <h2 className="grande" style={{ fontSize: 24 }}>Pantalla</h2>
+      <div>
+        <b>¿Dónde se ve la Pantalla?</b>
+        <div className="fila" role="group" aria-label="Dónde se ve la Pantalla" style={{ marginTop: 6 }}>
+          {FORMATOS.map(([id, nombre]) => (
+            <button key={id} className={info?.formato === id ? '' : 'sec'} aria-pressed={info?.formato === id} onClick={() => void elegir(id)}>
+              {info?.formato === id ? '✓ ' : ''}{nombre}
+            </button>
+          ))}
+        </div>
+        <p className="nota">{FORMATOS.find(([id]) => id === info?.formato)?.[2] ?? ''} Cambia al momento en todas las pantallas abiertas.</p>
+        <div className="fila">
+          <button className="sec peque" onClick={() => vistaPrevia(1194, 834)}>Ver cómo queda en un iPad</button>
+          <button className="sec peque" onClick={() => vistaPrevia(1280, 720)}>Ver cómo queda en la tele</button>
+        </div>
+      </div>
+
+      {/* Lo que hace falta para el formato elegido. En automático se enseñan los dos, plegados. */}
+      {info?.formato === 'ipad' && <EnIpad url={info.url} />}
+      {info?.formato === 'tele' && <EnTele />}
+      {info?.formato === 'auto' && (
+        <>
+          <details>
+            <summary style={{ fontWeight: 800, minHeight: 44, paddingTop: 9 }}>Abrir en el iPad (QR)</summary>
+            <EnIpad url={info.url} />
+          </details>
+          <details>
+            <summary style={{ fontWeight: 800, minHeight: 44, paddingTop: 9 }}>Abrir en la tele</summary>
+            <EnTele />
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** QR con la llave: el iPad lo escanea y abre la Pantalla directamente, sin pasar por el Mac. */
+function EnIpad({ url }: { url: string | null }) {
+  if (!url) return <p className="aviso">El Mac no está en ninguna wifi: conéctalo para poder abrir la Pantalla en el iPad.</p>;
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <div className="fila" style={{ alignItems: 'start', gap: 16 }}>
+        <img src={`/api/control/pantalla/qr.svg?u=${encodeURIComponent(url)}`} alt="Código QR para abrir la Pantalla en el iPad" style={{ width: 240, height: 240, background: '#fff', borderRadius: 12, padding: 8 }} />
+        <ol style={{ paddingLeft: 22, margin: 0, flex: 1, minWidth: 240 }}>
+          <li>Conecta el iPad a la misma wifi que el Mac.</li>
+          <li>Escanea este QR con la cámara del iPad: se abre la Pantalla directamente.</li>
+          <li>En Safari, toca Compartir → <b>«Añadir a pantalla de inicio»</b> y ábrela desde ahí: se ve a pantalla completa, sin barras.</li>
+          <li>Pon el iPad en horizontal y toca «Activar sonido».</li>
+          <li>En Ajustes → Pantalla y brillo → Bloqueo automático, elige <b>«Nunca»</b>, y déjalo enchufado.</li>
+        </ol>
+      </div>
+      <p className="nota">Este QR es solo para la Pantalla: no lo enseñes a los invitados. Si reinicias La Ruleta, cambia: escanéalo otra vez.</p>
+    </div>
+  );
+}
+
+function EnTele() {
+  return (
+    <div>
       <button onClick={() => window.open('/pantalla', 'pantalla-ruleta', 'popup,width=1280,height=720')}>Abrir la Pantalla</button>
       <ol style={{ paddingLeft: 22 }}>
         <li>Conecta la tele por HDMI o AirPlay.</li>
@@ -62,7 +146,7 @@ function Tele() {
         <li>Arrastra la ventana «Pantalla» a la tele y ponla a pantalla completa (botón verde, o Control + Cmd + F).</li>
         <li>Pulsa «Activar sonido» una vez en esa ventana.</li>
       </ol>
-    </section>
+    </div>
   );
 }
 
