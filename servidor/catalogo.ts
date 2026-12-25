@@ -17,7 +17,7 @@ export interface ErrorLinea {
   error: string;
 }
 
-export const ANIO_MINIMO = 1900;
+export const ANIO_MINIMO = 1000;
 export const ANIO_MAXIMO = 2100;
 export const MAX_LARGO_TEXTO = 150;
 

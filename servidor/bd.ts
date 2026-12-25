@@ -91,6 +91,37 @@ export const MIGRACIONES: readonly string[] = [
     comprobada TEXT    NOT NULL
   );
   `,
+  `
+  -- Años desde el 1000 (música clásica: Pachelbel, 1680). SQLite no deja cambiar un CHECK: se rehace la tabla.
+  -- Las pistas de Spotify se apartan antes, porque borrar «canciones» con las claves ajenas activas las borraría.
+  CREATE TEMP TABLE pistas_copia AS SELECT * FROM spotify_pistas;
+  DROP TABLE spotify_pistas;
+  CREATE TABLE canciones_nueva (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    titulo  TEXT    NOT NULL,
+    artista TEXT    NOT NULL,
+    anio    INTEGER NOT NULL CHECK (anio BETWEEN 1000 AND 2100),
+    enlace  TEXT,
+    audio   TEXT,
+    activa  INTEGER NOT NULL DEFAULT 1 CHECK (activa IN (0, 1)),
+    clave   TEXT    NOT NULL UNIQUE
+  );
+  INSERT INTO canciones_nueva (id, titulo, artista, anio, enlace, audio, activa, clave)
+    SELECT id, titulo, artista, anio, enlace, audio, activa, clave FROM canciones;
+  DROP TABLE canciones;
+  ALTER TABLE canciones_nueva RENAME TO canciones;
+  CREATE TABLE spotify_pistas (
+    cancion_id INTEGER PRIMARY KEY REFERENCES canciones(id) ON DELETE CASCADE,
+    huella     TEXT    NOT NULL,
+    estado     TEXT    NOT NULL CHECK (estado IN ('ok', 'manual', 'no-encontrada')),
+    uri        TEXT,
+    titulo     TEXT,
+    artista    TEXT,
+    comprobada TEXT    NOT NULL
+  );
+  INSERT INTO spotify_pistas SELECT * FROM pistas_copia;
+  DROP TABLE pistas_copia;
+  `,
 ];
 
 export const VERSION_ESQUEMA = MIGRACIONES.length;

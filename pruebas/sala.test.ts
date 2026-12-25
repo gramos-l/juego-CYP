@@ -253,3 +253,29 @@ describe('migración v1 -> v2', () => {
     expect(existsSync(copias)).toBe(false);
   });
 });
+
+describe('migración v6 -> v7', () => {
+  it('admite años desde el 1000 y conserva canciones y pistas de Spotify', () => {
+    const ruta = join(carpeta, 'v6.sqlite');
+    const vieja = new DatabaseSync(ruta);
+    vieja.exec('PRAGMA foreign_keys = ON');
+    for (const m of MIGRACIONES.slice(0, 6)) vieja.exec(m);
+    vieja.exec('PRAGMA user_version = 6');
+    vieja.prepare("INSERT INTO canciones (id, titulo, artista, anio, clave) VALUES (5, 'Uno', 'A', 1980, 'uno|a'), (9, 'Dos', 'B', 1990, 'dos|b')").run();
+    vieja.prepare("INSERT INTO spotify_pistas VALUES (5, 'h', 'ok', 'spotify:track:x', 'Uno', 'A', 'hoy')").run();
+    expect(() => vieja.prepare("INSERT INTO canciones (titulo, artista, anio, clave) VALUES ('Canon', 'Pachelbel', 1680, 'canon|p')").run()).toThrow();
+    vieja.close();
+
+    const db = abrirBdConCopias(ruta, join(carpeta, 'copias-v6'));
+    abiertas.push(db);
+    expect(versionDe(db)).toBe(VERSION_ESQUEMA);
+    expect(db.prepare('SELECT id, anio FROM canciones ORDER BY id').all()).toEqual([{ id: 5, anio: 1980 }, { id: 9, anio: 1990 }]);
+    expect(db.prepare('SELECT cancion_id, uri FROM spotify_pistas').all()).toEqual([{ cancion_id: 5, uri: 'spotify:track:x' }]);
+    db.prepare("INSERT INTO canciones (titulo, artista, anio, clave) VALUES ('Canon', 'Pachelbel', 1680, 'canon|p')").run();
+    expect((db.prepare("SELECT id FROM canciones WHERE titulo = 'Canon'").get() as { id: number }).id).toBe(10);
+    // La clave ajena sigue viva: borrar la canción borra su pista.
+    db.prepare('DELETE FROM canciones WHERE id = 5').run();
+    expect(db.prepare('SELECT count(*) AS n FROM spotify_pistas').get()).toEqual({ n: 0 });
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+  });
+});

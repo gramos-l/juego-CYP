@@ -57,7 +57,7 @@ describe('alta, edición y borrado', () => {
   });
   it('valida los campos', () => {
     for (const mala of [
-      { titulo: '', artista: 'A', anio: 2000 }, { titulo: 'T', artista: '  ', anio: 2000 }, { titulo: 'T', artista: 'A', anio: 1800 },
+      { titulo: '', artista: 'A', anio: 2000 }, { titulo: 'T', artista: '  ', anio: 2000 }, { titulo: 'T', artista: 'A', anio: 999 },
       { titulo: 'T', artista: 'A', anio: 'mil' }, { titulo: 'T', artista: 'A', anio: 1999.5 }, { titulo: 5, artista: 'A', anio: 2000 },
       { titulo: 'T', artista: 'A', anio: 2000, enlace: 'javascript:alert(1)' }, { titulo: '!!!', artista: 'A', anio: 2000 },
     ]) {

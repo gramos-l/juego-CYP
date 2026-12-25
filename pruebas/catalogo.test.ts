@@ -74,13 +74,13 @@ describe('leerTexto', () => {
   });
   it('da el error exacto de cada línea mala sin perder las buenas', () => {
     const r = leerTexto(
-      ['Bien; Uno; 1990', 'Sin año; Dos', 'Año raro; Tres; mil', 'Año fuera; Cuatro; 1850', ' ; Cinco; 2000', 'Seis; ; 2000', 'Siete; Ocho; 2000; http://malo.com', 'a; b; 1; 2; 3'].join('\n'),
+      ['Bien; Uno; 1990', 'Sin año; Dos', 'Año raro; Tres; mil', 'Año fuera; Cuatro; 0950', ' ; Cinco; 2000', 'Seis; ; 2000', 'Siete; Ocho; 2000; http://malo.com', 'a; b; 1; 2; 3'].join('\n'),
     );
     expect(r.filas.map((f) => f.titulo)).toEqual(['Bien']);
     expect(r.errores.map((e) => e.linea)).toEqual([2, 3, 4, 5, 6, 7, 8]);
     expect(r.errores[0]!.error).toMatch(/Faltan campos/);
     expect(r.errores[1]!.error).toMatch(/mil/);
-    expect(r.errores[2]!.error).toMatch(/1850/);
+    expect(r.errores[2]!.error).toMatch(/950/);
     expect(r.errores[3]!.error).toMatch(/título/);
     expect(r.errores[4]!.error).toMatch(/artista/);
     expect(r.errores[5]!.error).toMatch(/Spotify/);
@@ -163,5 +163,13 @@ describe('la lista inicial (canciones.csv)', () => {
     const otra = leerTexto(exportarCsv(lectura.filas));
     expect(otra.errores).toEqual([]);
     expect(otra.filas.map(({ linea: _l, ...r }) => r)).toEqual(lectura.filas.map(({ linea: _l, ...r }) => r));
+  });
+});
+
+describe('música clásica', () => {
+  it('acepta años desde el 1000, como el Canon de Pachelbel (1680)', () => {
+    const r = leerTexto('Canon en Re mayor; Pachelbel; 1680');
+    expect(r.errores).toEqual([]);
+    expect(r.filas[0]!.anio).toBe(1680);
   });
 });
