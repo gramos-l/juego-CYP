@@ -52,7 +52,6 @@ function turno(s: Sesion, acierta: boolean) {
   if (s.partida.estado.fase === 'TURNO') mandar(s, { tipo: 'girar' });
   mandar(s, { tipo: 'empezarPrueba' });
   mandar(s, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: acierta } });
-  if (s.partida.estado.fase === 'ROBO') mandar(s, { tipo: 'nadieRoba' });
   mandar(s, { tipo: 'siguiente' });
 }
 

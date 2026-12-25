@@ -32,10 +32,9 @@
     girando: { nombre: 'Girando', fase: 'GIRANDO', prueba: 'cronologia' },
     cronologia: { nombre: 'Cronología', fase: 'PRUEBA', prueba: 'cronologia', reloj: 22000 },
     artista: { nombre: 'Artista', fase: 'PRUEBA', prueba: 'artista', cancion: 'c1', reloj: 8000 },
-    robo: { nombre: 'Robo', fase: 'ROBO', prueba: 'titulo', cancion: 'c1', resultado: 'fallo' },
     solucion: { nombre: 'Solución (acierta)', fase: 'SOLUCION', prueba: 'artista', cancion: 'c1', resultado: 'acierto' },
     solucionCrono: { nombre: 'Solución cronología', fase: 'SOLUCION', prueba: 'cronologia', resultado: 'acierto' },
-    fallo: { nombre: 'Solución (falla)', fase: 'SOLUCION', prueba: 'titulo', cancion: 'c2', resultado: 'nadie-roba' },
+    fallo: { nombre: 'Solución (falla)', fase: 'SOLUCION', prueba: 'titulo', cancion: 'c2', resultado: 'fallo' },
     pausa: { nombre: 'Pausa', fase: 'PRUEBA', prueba: 'decada', cancion: 'c4', reloj: 9000, pausado: true },
     final: { nombre: 'Final', fase: 'FINAL', cancion: 'c5', ganadores: ['e1'] },
   };
@@ -57,15 +56,14 @@
       fase: e.fase, pausado: !!e.pausado, ronda: activa ? 3 : 0, totalRondas: 8,
       equipoEnTurnoId: activa ? 'e1' : null, prueba: e.prueba || null, pruebasActivas: PRUEBAS,
       ajustePrueba: aj ? { puntos: aj[0], segundos: aj[1] } : null,
-      ladronId: e.fase === 'ROBANDO' ? 'e3' : null, resultado: e.resultado || null,
+      resultado: e.resultado || null,
       equipos: EQUIPOS.map(function (q) {
         return { id: q.id, nombre: q.nombre, puntos: q.puntos };
       }),
       solucion: (e.fase === 'SOLUCION' || e.fase === 'FINAL') && e.prueba !== 'cronologia' ? CANCIONES[e.cancion] : null,
-      trio: e.prueba === 'cronologia' && ['PRUEBA', 'ROBO', 'ROBANDO', 'SOLUCION'].indexOf(e.fase) >= 0 ? TRIO.map(function (c) { return { id: c.id, titulo: c.titulo, artista: c.artista }; }) : null,
+      trio: e.prueba === 'cronologia' && ['PRUEBA', 'SOLUCION'].indexOf(e.fase) >= 0 ? TRIO.map(function (c) { return { id: c.id, titulo: c.titulo, artista: c.artista }; }) : null,
       solucionOrden: e.prueba === 'cronologia' && e.fase === 'SOLUCION' ? TRIO.slice().sort(function (a, b) { return a.anio - b.anio; }) : null,
       empate: 'ninguno', ganadores: e.ganadores || [],
-      config: { robo: true, puntosRobo: 1, segundosRobo: 15 },
     };
   }
 
@@ -78,7 +76,7 @@
       base.jugadores = JUGADORES.map(function (j) { return { nombre: j.nombre, equipoId: j.equipoId, conMovil: j.conMovil, fotoUrl: null }; });
     } else if (CLIENTE === 'jugador') {
       base.jugadores = JUGADORES.map(function (j) { return { nombre: j.nombre, equipoId: j.equipoId, conMovil: j.conMovil, fotoUrl: null }; });
-      base.miEquipoId = 'e1'; base.esMiTurno = true; base.puedeRobar = e.fase === 'ROBO' && false;
+      base.miEquipoId = 'e1'; base.esMiTurno = true;
       base.puedeProponerBoda = e.fase === 'FINAL'; base.miCancionBoda = null; base.miFotoUrl = null; base.miNombre = 'Marta';
     } else {
       base.codigo = 'G7C4'; base.entradaAbierta = true; base.jugadores = JUGADORES;
@@ -135,7 +133,7 @@
     if (/\/api\/control\/red/.test(u)) return JSON_OK({ ok: true, ips: ['192.168.1.38'], elegida: '192.168.1.38', puertoJugadores: 4000, url: 'http://192.168.1.38:4000', cambio: false, aviso: null, conectados: 8 });
     if (/\/api\/control\/accion/.test(u)) {
       var t = accion.accion && accion.accion.tipo;
-      var sig = { empezar: 'turno', girar: 'girando', empezarPrueba: 'cronologia', responder: 'solucion', robar: 'solucion', nadieRoba: 'fallo', siguiente: 'turno' }[t];
+      var sig = { empezar: 'turno', girar: 'girando', empezarPrueba: 'cronologia', responder: 'solucion', tiempoAgotado: 'fallo', siguiente: 'turno' }[t];
       if (sig) irA(sig);
       return JSON_OK({ ok: true, duplicada: false });
     }

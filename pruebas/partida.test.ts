@@ -11,6 +11,7 @@ import {
   puntosDe,
   rondaActual,
   porAnio,
+  type Accion,
   type Estado,
   type Partida,
 } from '../juego';
@@ -24,12 +25,11 @@ function ordenes(estado: Estado): { bueno: string[]; malo: string[] } {
   return { bueno, malo: [...bueno].reverse() };
 }
 
-/** Avanza turnos fallando siempre, sin robo, hasta el final. */
+/** Avanza turnos fallando siempre hasta el final. */
 function jugarHastaElFinal(partida: Partida): Partida {
   let p = partida;
   while (p.estado.fase !== 'FINAL') {
     p = ok(ok(ok(p, { tipo: 'girar' }, azar), { tipo: 'empezarPrueba' }), { tipo: 'tiempoAgotado' });
-    if (p.estado.fase === 'ROBO') p = ok(p, { tipo: 'nadieRoba' });
     p = ok(p, { tipo: 'siguiente' });
   }
   return p;
@@ -85,8 +85,6 @@ describe('máquina de estados', () => {
     for (const accion of [
       { tipo: 'empezarPrueba' },
       { tipo: 'responder', respuesta: { tipo: 'dj', acierto: true } },
-      { tipo: 'robar', equipoId: 'e2' },
-      { tipo: 'nadieRoba' },
       { tipo: 'siguiente' },
       { tipo: 'cambiarCancion' },
     ] as const) {
@@ -126,8 +124,7 @@ describe('máquina de estados', () => {
     const vistas = new Set<string>();
     for (let i = 0; i < 6; i++) {
       p = ok(ok(ok(p, { tipo: 'girar' }, azar), { tipo: 'empezarPrueba' }), { tipo: 'tiempoAgotado' });
-      if (p.estado.fase === 'ROBO') p = ok(p, { tipo: 'nadieRoba' });
-      expect(vistas.has(p.estado.cancionActual!.id)).toBe(false);
+        expect(vistas.has(p.estado.cancionActual!.id)).toBe(false);
       vistas.add(p.estado.cancionActual!.id);
       p = ok(p, { tipo: 'siguiente' });
     }
@@ -145,11 +142,11 @@ describe('cronología', () => {
     expect(r.estado.resultado).toBe('acierto');
     expect(puntosDe(r.estado, equipo)).toBe(2);
   });
-  it('fallo: un orden equivocado da 0 puntos y pasa a ROBO', () => {
+  it('fallo: un orden equivocado da 0 puntos y pasa a la solución', () => {
     const p = enPrueba({ config });
     const equipo = equipoEnTurno(p.estado) as string;
     const r = ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ordenes(p.estado).malo } });
-    expect(r.estado.fase).toBe('ROBO');
+    expect(r.estado.fase).toBe('SOLUCION');
     expect(puntosDe(r.estado, equipo)).toBe(0);
   });
   it('acertar solo dos de las tres posiciones no cuenta', () => {
@@ -175,14 +172,6 @@ describe('cronología', () => {
     const p = { ...base, estado: { ...base.estado, trio } };
     expect(ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ['y', 'x', 'z'] } }).estado.resultado).toBe('acierto');
     expect(ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ['x', 'z', 'y'] } }).estado.resultado).toBe('fallo');
-  });
-  it('quien roba ordena las mismas tres canciones y gana los puntos del robo', () => {
-    const p = enPrueba({ config });
-    const fallida = ok(p, { tipo: 'responder', respuesta: { tipo: 'orden', ids: ordenes(p.estado).malo } });
-    const robando = ok(fallida, { tipo: 'robar', equipoId: 'e2' });
-    const r = ok(robando, { tipo: 'responderRobo', respuesta: { tipo: 'orden', ids: ordenes(p.estado).bueno } });
-    expect(r.estado.resultado).toBe('robo');
-    expect(puntosDe(r.estado, 'e2')).toBe(config.puntosRobo);
   });
   it('rechaza una respuesta de década en una prueba de cronología', () => {
     const p = enPrueba({ config });
@@ -252,10 +241,6 @@ describe('tiempo agotado', () => {
   it('cuenta como fallo', () => {
     const r = ok(enPrueba(), { tipo: 'tiempoAgotado' });
     expect(r.estado.resultado).toBe('fallo');
-    expect(r.estado.fase).toBe('ROBO');
-  });
-  it('sin robo activo va directo a la solución', () => {
-    const r = ok(enPrueba({ config: configCon({ robo: false }) }), { tipo: 'tiempoAgotado' });
     expect(r.estado.fase).toBe('SOLUCION');
   });
   it('el motor no bloquea al DJ: puede validar sin que se haya llamado a tiempoAgotado', () => {
@@ -266,57 +251,25 @@ describe('tiempo agotado', () => {
   });
 });
 
-describe('robo', () => {
-  const fallada = () => ok(enPrueba({ config: configCon({}, 'titulo') }), { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
-
-  it('la primera pulsación se lo lleva y las siguientes se rechazan', () => {
-    const p = ok(fallada(), { tipo: 'robar', equipoId: 'e3' });
-    expect(p.estado.fase).toBe('ROBANDO');
-    expect(p.estado.ladronId).toBe('e3');
-    expect(aplicar(p, { tipo: 'robar', equipoId: 'e2' }, azar).ok).toBe(false);
-  });
-  it('el equipo en turno no puede robar', () => {
-    const p = fallada();
-    expect(aplicar(p, { tipo: 'robar', equipoId: equipoEnTurno(p.estado) as string }, azar).ok).toBe(false);
-  });
-  it('un equipo que no existe no puede robar', () => {
-    expect(aplicar(fallada(), { tipo: 'robar', equipoId: 'zzz' }, azar).ok).toBe(false);
-  });
-  it('acierto del robo: 1 punto al ladrón y 0 al equipo en turno', () => {
-    const p = ok(ok(fallada(), { tipo: 'robar', equipoId: 'e3' }), { tipo: 'responderRobo', respuesta: { tipo: 'dj', acierto: true } });
+describe('fallo sin robo', () => {
+  it('un fallo del DJ va directo a la solución y nadie puntúa', () => {
+    const p = ok(enPrueba({ config: configCon({}, 'titulo') }), { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
     expect(p.estado.fase).toBe('SOLUCION');
-    expect(p.estado.resultado).toBe('robo');
-    expect(marcador(p.estado)).toEqual({ e1: 0, e2: 0, e3: 1 });
-  });
-  it('fallo del robo: nadie puntúa y no hay segundo intento', () => {
-    const p = ok(ok(fallada(), { tipo: 'robar', equipoId: 'e2' }), { tipo: 'responderRobo', respuesta: { tipo: 'dj', acierto: false } });
-    expect(p.estado.resultado).toBe('robo-fallido');
+    expect(p.estado.resultado).toBe('fallo');
     expect(marcador(p.estado)).toEqual({ e1: 0, e2: 0, e3: 0 });
-    expect(aplicar(p, { tipo: 'robar', equipoId: 'e3' }, azar).ok).toBe(false);
   });
-  it('tiempo agotado mientras se roba es un robo fallido', () => {
-    const p = ok(ok(fallada(), { tipo: 'robar', equipoId: 'e2' }), { tipo: 'tiempoAgotado' });
-    expect(p.estado.resultado).toBe('robo-fallido');
+  it('no existe ninguna acción de robo', () => {
+    const p = ok(enPrueba(), { tipo: 'tiempoAgotado' });
+    for (const tipo of ['robar', 'responderRobo', 'nadieRoba']) {
+      expect(aplicar(p, { tipo, equipoId: 'e2' } as unknown as Accion, azar).ok, tipo).toBe(false);
+    }
   });
-  it('si nadie roba pasa a la solución', () => {
-    expect(ok(fallada(), { tipo: 'nadieRoba' }).estado.resultado).toBe('nadie-roba');
-  });
-  it('robar la cronología da solo los puntos del robo', () => {
-    const base = enPrueba({ config: configCon({}, 'cronologia') });
-    const { bueno, malo } = ordenes(base.estado);
-    const turno = equipoEnTurno(base.estado) as string;
-    const ladron = turno === 'e1' ? 'e2' : 'e1';
-    const fallo = ok(base, { tipo: 'responder', respuesta: { tipo: 'orden', ids: malo } });
-    const robo = ok(ok(fallo, { tipo: 'robar', equipoId: ladron }), { tipo: 'responderRobo', respuesta: { tipo: 'orden', ids: bueno } });
-    expect(robo.estado.resultado).toBe('robo');
-    expect(puntosDe(robo.estado, ladron)).toBe(base.estado.config.puntosRobo);
-    expect(puntosDe(robo.estado, turno)).toBe(0);
-  });
-  it('respeta los puntos de robo configurados', () => {
-    const config = configCon({ puntosRobo: 3 }, 'titulo');
-    const p = ok(enPrueba({ config }), { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
-    const r = ok(ok(p, { tipo: 'robar', equipoId: 'e2' }), { tipo: 'responderRobo', respuesta: { tipo: 'dj', acierto: true } });
-    expect(puntosDe(r.estado, 'e2')).toBe(3);
+  it('deshacer un acierto quita los puntos y vuelve a la prueba', () => {
+    const p = enPrueba({ config: configCon({}, 'titulo') });
+    const equipo = equipoEnTurno(p.estado) as string;
+    const r = deshacer(ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: true } }));
+    expect(r.ok && r.partida.estado.fase).toBe('PRUEBA');
+    expect(r.ok && puntosDe(r.partida.estado, equipo)).toBe(0);
   });
 });
 
@@ -342,7 +295,7 @@ describe('fin de canciones', () => {
     let p = partidaEmpezada({ equipos: 2, canciones: 4, config: configCon({ rondas: 3 }, 'artista') });
     for (let turno = 0; turno < 6; turno++) {
       p = ok(ok(p, { tipo: 'girar' }, azarConSemilla(turno + 1)), { tipo: 'empezarPrueba' });
-      p = ok(ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } }), { tipo: 'nadieRoba' });
+      p = ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
       p = ok(p, { tipo: 'siguiente' });
     }
     expect(p.estado.fase).toBe('FINAL');
@@ -374,8 +327,7 @@ describe('turnos, rondas y final', () => {
       orden.push(equipoEnTurno(p.estado) as string);
       rondas.push(rondaActual(p.estado));
       p = ok(ok(ok(p, { tipo: 'girar' }, azar), { tipo: 'empezarPrueba' }), { tipo: 'tiempoAgotado' });
-      if (p.estado.fase === 'ROBO') p = ok(p, { tipo: 'nadieRoba' });
-      p = ok(p, { tipo: 'siguiente' });
+        p = ok(p, { tipo: 'siguiente' });
     }
     expect(orden).toEqual(['e1', 'e2', 'e3', 'e1', 'e2', 'e3']);
     expect(rondas).toEqual([1, 1, 1, 2, 2, 2]);
@@ -486,13 +438,6 @@ describe('deshacer', () => {
     expect(p.estado.fase).toBe('INICIO');
     expect(deshacer(p).ok).toBe(false);
   });
-  it('deshacer un robo devuelve la fase ROBO y quita el punto', () => {
-    const fallada = ok(enPrueba({ config: configCon({}, 'titulo') }), { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
-    const robado = ok(ok(fallada, { tipo: 'robar', equipoId: 'e2' }), { tipo: 'responderRobo', respuesta: { tipo: 'dj', acierto: true } });
-    const r = deshacer(robado);
-    expect(r.ok && r.partida.estado.fase).toBe('ROBANDO');
-    expect(r.ok && puntosDe(r.partida.estado, 'e2')).toBe(0);
-  });
   it('no modifica la partida original', () => {
     const p = ok(partidaEmpezada(), { tipo: 'girar' }, azar);
     const copia = structuredClone(p);
@@ -516,8 +461,7 @@ describe('invariantes', () => {
       const acierta = p.estado.turno % 2 === 0;
       p = ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: acierta } });
       if (acierta) aciertos++;
-      if (p.estado.fase === 'ROBO') p = ok(p, { tipo: 'nadieRoba' });
-      p = ok(p, { tipo: 'siguiente' });
+        p = ok(p, { tipo: 'siguiente' });
     }
     const total = Object.values(marcador(p.estado)).reduce((a, b) => a + b, 0);
     expect(total).toBe(p.estado.historial.reduce((a, h) => a + h.puntos, 0));
@@ -554,8 +498,7 @@ describe('Década con canciones antiguas', () => {
       p = ok(p, { tipo: 'cambiarCancion' }, az);
       expect(p.estado.cancionActual!.anio).toBeGreaterThanOrEqual(1950);
       p = ok(ok(p, { tipo: 'empezarPrueba' }), { tipo: 'tiempoAgotado' });
-      if (p.estado.fase === 'ROBO') p = ok(p, { tipo: 'nadieRoba' });
-      p = ok(p, { tipo: 'siguiente' });
+        p = ok(p, { tipo: 'siguiente' });
     }
   });
 

@@ -194,7 +194,7 @@ describe('entrada de jugadores', () => {
     await accion({ tipo: 'empezar' });
     const movil = await conectar(servidores.puertoJugadores, `/ws/jugador?id=${idMovil(1)}&codigo=ABCD`);
     const m = await movil.esperar((x) => x.tipo === 'estado');
-    expect(m.datos).toMatchObject({ miEquipoId: '', esMiTurno: false, puedeRobar: false, miNombre: 'Invitado 1' });
+    expect(m.datos).toMatchObject({ miEquipoId: '', esMiTurno: false, miNombre: 'Invitado 1' });
     movil.enviar({ tipo: 'intento', id: 'a1', intento: { tipo: 'girar' } });
     expect((await movil.esperar((x) => x.tipo === 'resultado')).error).toMatch(/equipo/);
   });
@@ -377,23 +377,19 @@ describe('partida completa por la red', () => {
     }
     expect(juego.partida.estado.historial).toEqual([{ turno: 0, equipoId: 'e1', puntos: 1, motivo: 'acierto' }]);
   });
-  it('dos móviles roban a la vez: se lo lleva uno solo', async () => {
+  it('tras un fallo los móviles ven la solución y «robar» se rechaza', async () => {
     await montar(configCon({}, 'decada'));
-    for (const [i, e] of ['e1', 'e2', 'e3'].entries()) await unirse(i + 1, e);
-    const [m1, m2, m3] = await Promise.all(
-      [1, 2, 3].map((n) => conectar(servidores.puertoJugadores, `/ws/jugador?id=${idMovil(n)}&codigo=ABCD`)),
-    );
+    for (const [i, e] of ['e1', 'e2'].entries()) await unirse(i + 1, e);
+    const [, m2] = await Promise.all([1, 2].map((n) => conectar(servidores.puertoJugadores, `/ws/jugador?id=${idMovil(n)}&codigo=ABCD`)));
     await accion({ tipo: 'empezar' });
     await accion({ tipo: 'girar' });
     await accion({ tipo: 'empezarPrueba' });
     await accion({ tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
-    await m2!.esperar((m) => m.datos?.fase === 'ROBO');
+    await m2!.esperar((m) => m.datos?.fase === 'SOLUCION');
     m2!.enviar({ tipo: 'intento', id: 'rob', intento: { tipo: 'robar' } });
-    m3!.enviar({ tipo: 'intento', id: 'rob', intento: { tipo: 'robar' } });
-    const [a, b] = await Promise.all([m2!.esperar((m) => m.id === 'rob'), m3!.esperar((m) => m.id === 'rob')]);
-    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
-    expect(['e2', 'e3']).toContain(juego.partida.estado.ladronId);
-    expect(m1).toBeDefined();
+    const r = await m2!.esperar((m) => m.id === 'rob' || m.tipo === 'error');
+    expect(r.ok).not.toBe(true);
+    expect(juego.partida.estado.fase).toBe('SOLUCION');
   });
 });
 

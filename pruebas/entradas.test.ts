@@ -23,17 +23,19 @@ describe('validarRespuesta', () => {
 });
 
 describe('validarIntento (móviles)', () => {
-  it('acepta girar, robar y responder con un orden o una década', () => {
+  it('acepta girar y responder con un orden o una década', () => {
     expect(validarIntento({ tipo: 'girar' })).toEqual({ tipo: 'girar' });
-    expect(validarIntento({ tipo: 'robar' })).toEqual({ tipo: 'robar' });
     expect(validarIntento({ tipo: 'responder', respuesta: { tipo: 'decada', decada: 2000 } })).toEqual({
       tipo: 'responder',
       respuesta: { tipo: 'decada', decada: 2000 },
     });
-    expect(validarIntento({ tipo: 'responderRobo', respuesta: { tipo: 'orden', ids: ['a', 'b', 'c'] } })?.tipo).toBe('responderRobo');
+  });
+  it('ya no existe robar', () => {
+    expect(validarIntento({ tipo: 'robar' })).toBeNull();
+    expect(validarIntento({ tipo: 'responderRobo', respuesta: { tipo: 'orden', ids: ['a', 'b', 'c'] } })).toBeNull();
   });
   it('un móvil no puede enviar acciones de Control', () => {
-    for (const tipo of ['empezar', 'empezarPrueba', 'siguiente', 'pausar', 'nadieRoba', 'tiempoAgotado', 'cambiarCancion', 'deshacer']) {
+    for (const tipo of ['empezar', 'empezarPrueba', 'siguiente', 'pausar', 'tiempoAgotado', 'cambiarCancion', 'deshacer']) {
       expect(validarIntento({ tipo }), tipo).toBeNull();
     }
     expect(validarIntento({ tipo: 'ajustarPuntos', equipoId: 'e1', delta: 100 })).toBeNull();
@@ -47,17 +49,16 @@ describe('validarIntento (móviles)', () => {
 
 describe('validarAccion (Control)', () => {
   it('acepta todas las acciones del motor', () => {
-    for (const tipo of ['empezar', 'girar', 'cambiarCancion', 'empezarPrueba', 'tiempoAgotado', 'nadieRoba', 'siguiente', 'pausar', 'reanudar']) {
+    for (const tipo of ['empezar', 'girar', 'cambiarCancion', 'empezarPrueba', 'tiempoAgotado', 'siguiente', 'pausar', 'reanudar']) {
       expect(validarAccion({ tipo })).toEqual({ tipo });
     }
-    expect(validarAccion({ tipo: 'robar', equipoId: 'e2' })).toEqual({ tipo: 'robar', equipoId: 'e2' });
     expect(validarAccion({ tipo: 'ajustarPuntos', equipoId: 'e1', delta: -3 })).toEqual({ tipo: 'ajustarPuntos', equipoId: 'e1', delta: -3 });
     expect(validarAccion({ tipo: 'resolverEmpate', decision: 'desempate' })).toEqual({ tipo: 'resolverEmpate', decision: 'desempate' });
     expect(validarAccion({ tipo: 'responder', respuesta: { tipo: 'dj', acierto: true } })?.tipo).toBe('responder');
   });
   it('rechaza acciones mal formadas que harían fallar al motor', () => {
     for (const x of [
-      null, 'siguiente', [], {}, { tipo: 'nueva' }, { tipo: 'robar' }, { tipo: 'robar', equipoId: 7 },
+      null, 'siguiente', [], {}, { tipo: 'nueva' }, { tipo: 'robar', equipoId: 'e2' }, { tipo: 'nadieRoba' }, { tipo: 'responderRobo', respuesta: { tipo: 'dj', acierto: true } },
       { tipo: 'ajustarPuntos', equipoId: 'e1' }, { tipo: 'ajustarPuntos', equipoId: 'e1', delta: 1.5 },
       { tipo: 'ajustarPuntos', equipoId: 'e1', delta: 1e9 }, { tipo: 'resolverEmpate', decision: 'x' },
       { tipo: 'responder' }, { tipo: 'constructor' },

@@ -40,18 +40,15 @@ function sinFugas(p: Partida) {
 }
 
 describe('el secreto no viaja antes de la solución', () => {
-  it('en GIRANDO, PRUEBA, ROBO y ROBANDO no aparece nada de la canción actual', () => {
+  it('en GIRANDO y PRUEBA no aparece nada de la canción actual', () => {
     const azar = azarConSemilla(3);
     let p = ok(empezada(configCon({}, 'titulo')), { tipo: 'girar' }, azar);
     sinFugas(p); // GIRANDO
     p = ok(p, { tipo: 'empezarPrueba' });
     sinFugas(p); // PRUEBA
     p = ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
-    expect(p.estado.fase).toBe('ROBO');
-    sinFugas(p);
-    p = ok(p, { tipo: 'robar', equipoId: equipoEnTurno(p.estado) === 'e1' ? 'e2' : 'e1' });
-    expect(p.estado.fase).toBe('ROBANDO');
-    sinFugas(p);
+    expect(p.estado.fase).toBe('SOLUCION');
+    expect(vistaPantalla(p.estado).solucion).not.toBeNull(); // al fallar se enseña ya la solución
   });
   it('tampoco al pausar en mitad de una prueba', () => {
     const p = ok(ok(ok(empezada(), { tipo: 'girar' }), { tipo: 'empezarPrueba' }), { tipo: 'pausar' });
@@ -74,9 +71,9 @@ describe('el secreto no viaja antes de la solución', () => {
         p = ok(p, accion, azar);
         sinFugas(p);
       }
+      // Al fallar se pasa directo a la solución (no hay robo), donde la respuesta ya se enseña.
       p = ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
-      sinFugas(p);
-      if (p.estado.fase === 'ROBO') p = ok(p, { tipo: 'nadieRoba' });
+      expect(p.estado.fase).toBe('SOLUCION');
       p = ok(p, { tipo: 'siguiente' });
     }
   });
@@ -139,15 +136,12 @@ describe('Cronología: las tres canciones', () => {
 });
 
 describe('vista del jugador', () => {
-  it('marca el turno propio y quién puede robar', () => {
-    let p = ok(ok(partidaEmpezada({ config: configCon({}, 'titulo') }), { tipo: 'girar' }), { tipo: 'empezarPrueba' });
+  it('marca el turno propio y no lleva nada del robo', () => {
+    const p = ok(ok(partidaEmpezada({ config: configCon({}, 'titulo') }), { tipo: 'girar' }), { tipo: 'empezarPrueba' });
     expect(vistaJugador(p.estado, 'e1').esMiTurno).toBe(true);
     expect(vistaJugador(p.estado, 'e2').esMiTurno).toBe(false);
-    expect(vistaJugador(p.estado, 'e2').puedeRobar).toBe(false); // aún no hay robo abierto
-    p = ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
-    expect(vistaJugador(p.estado, 'e1').puedeRobar).toBe(false);
-    expect(vistaJugador(p.estado, 'e2').puedeRobar).toBe(true);
-    expect(vistaJugador(p.estado, 'e3').puedeRobar).toBe(true);
+    expect(Object.keys(vistaJugador(p.estado, 'e2'))).not.toEqual(expect.arrayContaining(['puedeRobar']));
+    expect(Object.keys(vistaPantalla(p.estado))).not.toEqual(expect.arrayContaining(['ladronId']));
   });
   it('los puntos del marcador salen del historial', () => {
     let p = ok(ok(partidaEmpezada({ config: configCon({}, 'titulo') }), { tipo: 'girar' }), { tipo: 'empezarPrueba' });

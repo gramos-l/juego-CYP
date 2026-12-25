@@ -276,7 +276,7 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
             ) : (
               <>
                 <h2 style={{ fontSize: 30 }}>Turno de {enTurno?.nombre}</h2>
-                <p>Atentos: si fallan, podréis robar.</p>
+                <p>Atentos: os toca después.</p>
               </>
             )}
           </section>
@@ -296,32 +296,14 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
           </section>
         )}
 
-        {(datos.fase === 'PRUEBA' || datos.fase === 'ROBANDO') && info && datos.prueba && (
+        {datos.fase === 'PRUEBA' && info && datos.prueba && (
           <Pregunta
             datos={datos}
             cuenta={cuenta}
             ultimos={ultimos}
-            puedeResponder={datos.fase === 'PRUEBA' ? datos.esMiTurno : datos.ladronId === datos.miEquipoId}
-            alResponder={(respuesta) =>
-              intentar({ tipo: datos.fase === 'PRUEBA' ? 'responder' : 'responderRobo', respuesta })
-            }
+            puedeResponder={datos.esMiTurno}
+            alResponder={(respuesta) => intentar({ tipo: 'responder', respuesta })}
           />
-        )}
-
-        {datos.fase === 'ROBO' && (
-          <section className="tarjeta centro" style={{ display: 'grid', gap: 12 }}>
-            <h2 style={{ fontSize: 34 }}>{enTurno?.nombre} ha fallado</h2>
-            {datos.puedeRobar ? (
-              <>
-                <button className="mal" style={{ minHeight: 100, fontSize: 30 }} onClick={() => intentar({ tipo: 'robar' })}>
-                  ¡Robar por {datos.config.puntosRobo} {datos.config.puntosRobo === 1 ? 'punto' : 'puntos'}!
-                </button>
-                <p className="nota">Se lo lleva la primera pulsación. Solo hay un intento.</p>
-              </>
-            ) : (
-              <p>{datos.esMiTurno ? 'Esperad: otro equipo puede robar.' : 'El DJ decide quién roba.'}</p>
-            )}
-          </section>
         )}
 
         {datos.fase === 'SOLUCION' && <Solucion datos={datos} />}
@@ -412,7 +394,7 @@ function Pregunta(props: {
       <p style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>{info.descripcion}</p>
       <p style={{ fontSize: 18, fontWeight: 600 }}>{info.pregunta}</p>
 
-      {!puedeResponder && <p>{datos.fase === 'ROBANDO' ? `Roba ${datos.equipos.find((e) => e.id === datos.ladronId)?.nombre ?? 'otro equipo'}.` : `Responde ${equipoQueJuega?.nombre}.`}</p>}
+      {!puedeResponder && <p>{`Responde ${equipoQueJuega?.nombre}.`}</p>}
 
       {datos.trio && !puedeResponder && <ListaCanciones canciones={datos.trio} />}
       {puedeResponder && datos.prueba === 'cronologia' && datos.trio && (
@@ -450,13 +432,9 @@ function Pregunta(props: {
 
 function Solucion({ datos }: { datos: MensajeJugador }) {
   const turno = datos.equipos.find((e) => e.id === datos.equipoEnTurnoId)?.nombre ?? '';
-  const ladron = datos.equipos.find((e) => e.id === datos.ladronId)?.nombre ?? '';
   const textos: Record<string, string> = {
     acierto: `¡${turno} acierta!`,
     fallo: `${turno} falla.`,
-    robo: `¡${ladron} se lo lleva!`,
-    'robo-fallido': `${ladron} falla el robo.`,
-    'nadie-roba': `${turno} falla y nadie roba.`,
   };
   return (
     <section className="tarjeta centro" style={{ display: 'grid', gap: 8 }}>

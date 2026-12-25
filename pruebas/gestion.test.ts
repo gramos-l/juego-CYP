@@ -116,14 +116,14 @@ describe('partida nueva', () => {
     const movil = await conectar(srv.puertoJugadores, `/ws/jugador?id=movil-0001&codigo=${viejo}`);
     await movil.esperar((m) => m.tipo === 'estado');
 
-    const r = await C('POST', '/api/control/partida/nueva', { equipos: ['Rojos', 'Azules'], config: { rondas: 2, robo: false } });
+    const r = await C('POST', '/api/control/partida/nueva', { equipos: ['Rojos', 'Azules'], config: { rondas: 2 } });
     expect(r.estado).toBe(200);
     expect(await cerrado(movil)).toBe(4410);
     expect(codigoActual()).not.toBe(viejo);
     // La lista de jugadores se conserva; los móviles tienen que volver a elegir.
     expect(app.juego.sala.listar()).toMatchObject([{ nombre: 'Ana', equipoId: 'e1', conMovil: false }, { nombre: 'Luis', equipoId: '', conMovil: false }]);
     expect(app.juego.partida.estado.equipos.map((e) => e.nombre)).toEqual(['Rojos', 'Azules']);
-    expect(app.juego.partida.estado.config).toMatchObject({ rondas: 2, robo: false });
+    expect(app.juego.partida.estado.config).toMatchObject({ rondas: 2 });
     expect((await pedir(srv.puertoJugadores, 'GET', `/api/sala?codigo=${viejo}`)).estado).toBe(403);
     expect((await pedir(srv.puertoJugadores, 'GET', `/api/sala?codigo=${codigoActual()}`)).estado).toBe(200);
   });
@@ -135,7 +135,7 @@ describe('partida nueva', () => {
     expect(m.datos.equipos.map((e: { nombre: string }) => e.nombre)).toEqual(['Uno', 'Dos', 'Tres']);
   });
   it('rechaza ajustes con claves desconocidas o tipos erróneos', async () => {
-    for (const config of [{ rondas: '5' }, { robo: 1 }, { hackeo: true }, { pruebas: { inventada: {} } }, { pruebas: { artista: { puntos: 'mucho' } } }, [], 'x']) {
+    for (const config of [{ rondas: '5' }, { robo: false }, { puntosRobo: 1 }, { hackeo: true }, { pruebas: { inventada: {} } }, { pruebas: { artista: { puntos: 'mucho' } } }, [], 'x']) {
       const r = await C('POST', '/api/control/partida/nueva', { equipos: ['A', 'B'], config });
       expect(r.estado, JSON.stringify(config)).toBe(400);
     }

@@ -9,9 +9,6 @@ export const CONFIG_POR_DEFECTO: Config = {
     continua: { activa: true, puntos: 2, segundos: 25 },
   },
   rondas: 5,
-  robo: true,
-  puntosRobo: 1,
-  segundosRobo: 10,
 };
 
 export const MIN_EQUIPOS = 2;
@@ -32,8 +29,6 @@ export function validarConfig(config: Config): string | null {
     if (!Number.isInteger(puntos) || puntos < 0) return `Puntos no válidos en la prueba ${prueba}.`;
     if (!Number.isInteger(segundos) || segundos < 1) return `Segundos no válidos en la prueba ${prueba}.`;
   }
-  if (!Number.isInteger(config.puntosRobo) || config.puntosRobo < 0) return 'Puntos de robo no válidos.';
-  if (!Number.isInteger(config.segundosRobo) || config.segundosRobo < 1) return 'Segundos de robo no válidos.';
   return null;
 }
 

@@ -50,7 +50,6 @@ export interface VistaPublica {
   pruebasActivas: Prueba[];
   /** Puntos y segundos de la prueba en curso, para mostrarlos. */
   ajustePrueba: { puntos: number; segundos: number } | null;
-  ladronId: string | null;
   resultado: Resultado | null;
   equipos: EquipoPublico[];
   /** Solo existe en SOLUCION y FINAL. */
@@ -61,22 +60,19 @@ export interface VistaPublica {
   solucionOrden: CancionPublica[] | null;
   empate: Estado['empate'];
   ganadores: string[];
-  config: Pick<Config, 'robo' | 'puntosRobo' | 'segundosRobo'>;
 }
 
 export interface VistaJugador extends VistaPublica {
   /** Vacío si el DJ aún no le ha puesto equipo. */
   miEquipoId: string;
   esMiTurno: boolean;
-  /** Puede pulsar "Robar": hay robo abierto y no es su equipo. */
-  puedeRobar: boolean;
 }
 
 const publica = (c: Cancion): CancionPublica => ({ id: c.id, titulo: c.titulo, artista: c.artista, anio: c.anio });
 
 const sinAnio = (c: Cancion): CancionSinAnio => ({ id: c.id, titulo: c.titulo, artista: c.artista });
 
-const FASES_CON_TRIO: readonly Fase[] = ['PRUEBA', 'ROBO', 'ROBANDO', 'SOLUCION'];
+const FASES_CON_TRIO: readonly Fase[] = ['PRUEBA', 'SOLUCION'];
 
 const solucionVisible = (fase: Fase): boolean => fase === 'SOLUCION' || fase === 'FINAL';
 
@@ -93,7 +89,6 @@ export function vistaPantalla(estado: Estado): VistaPublica {
     prueba: estado.prueba,
     pruebasActivas: PRUEBAS.filter((p) => estado.config.pruebas[p].activa),
     ajustePrueba: ajuste ? { puntos: ajuste.puntos, segundos: ajuste.segundos } : null,
-    ladronId: estado.ladronId,
     resultado: estado.resultado,
     equipos: estado.equipos.map((e) => ({
       id: e.id,
@@ -105,7 +100,6 @@ export function vistaPantalla(estado: Estado): VistaPublica {
     solucionOrden: estado.prueba === 'cronologia' && estado.fase === 'SOLUCION' ? porAnio(estado.trio).map(publica) : null,
     empate: estado.empate,
     ganadores: estado.ganadores,
-    config: { robo: estado.config.robo, puntosRobo: estado.config.puntosRobo, segundosRobo: estado.config.segundosRobo },
   };
 }
 
@@ -115,7 +109,6 @@ export function vistaJugador(estado: Estado, miEquipoId: string): VistaJugador {
     ...base,
     miEquipoId,
     esMiTurno: miEquipoId !== '' && base.equipoEnTurnoId === miEquipoId,
-    puedeRobar: miEquipoId !== '' && estado.fase === 'ROBO' && base.equipoEnTurnoId !== miEquipoId,
   };
 }
 

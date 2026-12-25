@@ -150,7 +150,6 @@ describe('prioridad de canciones con enlace', () => {
       p = ok(ok(p, { tipo: 'girar' }, azarConSemilla(i + 10)), { tipo: 'empezarPrueba' });
       salidas.push(p.estado.cancionActual!);
       p = ok(p, { tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
-      if (p.estado.fase === 'ROBO') p = ok(p, { tipo: 'nadieRoba' });
       p = ok(p, { tipo: 'siguiente' });
     }
     return salidas;

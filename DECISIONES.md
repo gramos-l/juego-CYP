@@ -20,7 +20,7 @@ Cosas que se eligieron por sencillez y son fáciles de cambiar.
 - Dos servidores Fastify: **Control y Pantalla** en `127.0.0.1` (solo el Mac) y **jugadores** en la red local. Las rutas de Control no existen en el puerto de los móviles, así que un invitado no puede abrirlas ni conociendo la dirección.
 - Pantalla va en el puerto de Control porque la tele es una ventana del propio Mac.
 - Se rechazan `Host` y `Origin` que no sean los propios (evita DNS rebinding y webs de terceros).
-- Los móviles solo envían intenciones (girar, responder, robar). El servidor mira equipo, turno, fase y reloj; un móvil nunca valida ni manda puntos.
+- Los móviles solo envían intenciones (girar y responder). El servidor mira equipo, turno, fase y reloj; un móvil nunca valida ni manda puntos.
 - Las vistas se construyen con lista blanca de campos; la canción actual solo viaja en SOLUCION y FINAL.
 - Límites por IP: 10 códigos fallidos por IP (se recuperan a 1 cada 6 s), mensajes y entradas con cubo de fichas. Por IP, para no bloquear a 40 móviles distintos.
 - Mensajes de WebSocket de 4 KB como máximo y cuerpos HTTP de 8 KB.
@@ -55,8 +55,14 @@ Cosas que se eligieron por sencillez y son fáciles de cambiar.
 
 - Se eliminan las líneas del tiempo por equipo y el reparto inicial de tres canciones. Ya no hay «huecos»: la respuesta es `{ tipo: 'orden', ids }`.
 - El trío se elige con años distintos siempre que sea posible. Si dos son del mismo año, vale cualquier orden entre ellas.
-- Quien roba ordena las mismas tres canciones.
 - A todos se les enseñan título y artista del trío durante la prueba (hace falta para ordenarlas), pero nunca el año hasta la solución.
 - La partida solo necesita 3 canciones. Si no quedan tres libres se vuelven a barajar todas.
 - Década dura 20 s por defecto (antes 15).
 - **Partidas guardadas antes de este cambio:** se reproducen con semilla y las reglas distintas no cuadran. Al arrancar, si no se pueden reproducir, se hace una copia (`partida-no-recuperable`) y se empieza otra con los mismos equipos y la misma lista de jugadores.
+
+## Sin robo
+
+**Pedido del DJ.** Se elimina el robo del juego entero: un fallo (o el tiempo agotado) pasa directo a la solución y nadie más puntúa esa canción.
+
+- Desaparecen las fases ROBO y ROBANDO, las acciones `robar`, `responderRobo` y `nadieRoba`, y los ajustes `robo`, `puntosRobo` y `segundosRobo`.
+- Una partida guardada con un robo en su historial ya no se puede reproducir: el juego guarda una copia y empieza otra con los mismos equipos y jugadores, como con cualquier partida de reglas antiguas.

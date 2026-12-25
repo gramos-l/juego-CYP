@@ -58,12 +58,12 @@ describe('continuar', () => {
 describe('cambiar equipos antes de empezar', () => {
   it('cambia el número de equipos y conserva los ajustes elegidos', async () => {
     const a = abrir();
-    await a.nuevaPartida(['A', 'B', 'C', 'D'], { rondas: 7, puntosRobo: 3 });
+    await a.nuevaPartida(['A', 'B', 'C', 'D'], { rondas: 7, priorizarPreferidas: true });
     expect(await a.cambiarEquipos(['Rojos', 'Azules', 'Verdes', 'Amarillos', 'Morados', 'Naranjas'])).toEqual({ ok: true });
     const e = a.juego.partida.estado;
     expect(e.equipos.map((x) => x.nombre)).toEqual(['Rojos', 'Azules', 'Verdes', 'Amarillos', 'Morados', 'Naranjas']);
     expect(e.config.rondas).toBe(7);
-    expect(e.config.puntosRobo).toBe(3);
+    expect(e.config.priorizarPreferidas).toBe(true);
     expect(e.ordenTurnos).toHaveLength(6 * 7);
   });
   it('conserva a los jugadores y deja sin equipo a los de un equipo que desaparece', async () => {
@@ -192,5 +192,29 @@ describe('borrar todos los datos', () => {
     expect(a.catalogo.contar()).toBe(327); // lista inicial de nuevo, sin la canción propia
     expect(a.catalogo.listar('Zzz Título Propio')).toEqual([]);
     expect(a.juego.partida.estado.fase).toBe('INICIO');
+  });
+});
+
+describe('partida guardada con robo (reglas antiguas)', () => {
+  it('no se reproduce a medias: se archiva con copia y se empieza otra con los mismos equipos', async () => {
+    const a = abrir();
+    await a.nuevaPartida(['Renos', 'Estrellas'], {});
+    control(a, { tipo: 'empezar' });
+    control(a, { tipo: 'girar' });
+    a.cerrar();
+    abiertas.splice(abiertas.indexOf(a), 1);
+
+    // Una acción que dejó de existir, como las que guardaba la versión con robo.
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(join(raiz, 'ruleta.sqlite'));
+    const { id, n } = db.prepare('SELECT partida_id AS id, max(n) AS n FROM acciones GROUP BY partida_id ORDER BY partida_id DESC LIMIT 1').get() as { id: number; n: number };
+    db.prepare('INSERT INTO acciones (partida_id, n, id_cliente, tipo, accion, semilla) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(id, n + 1, 'c:antigua', 'accion', JSON.stringify({ tipo: 'robar', equipoId: 'e2' }), 1);
+    db.close();
+
+    const b = abrir();
+    expect(b.juego.partida.estado.fase).toBe('INICIO');
+    expect(b.juego.partida.estado.equipos.map((e) => e.nombre)).toEqual(['Renos', 'Estrellas']);
+    expect(readdirSync(join(raiz, 'copias')).some((f) => f.includes('partida-no-recuperable'))).toBe(true);
   });
 });

@@ -35,18 +35,15 @@ export function validarRespuesta(x: unknown): Respuesta | null {
   }
 }
 
-/** Intención de un móvil: solo estas cuatro cosas existen para un jugador. */
+/** Intención de un móvil: solo estas dos cosas existen para un jugador. */
 export function validarIntento(x: unknown): Intento | null {
   if (!esObjeto(x)) return null;
   switch (x.tipo) {
     case 'girar':
       return { tipo: 'girar' };
-    case 'robar':
-      return { tipo: 'robar' };
-    case 'responder':
-    case 'responderRobo': {
+    case 'responder': {
       const respuesta = validarRespuesta(x.respuesta);
-      return respuesta ? { tipo: x.tipo, respuesta } : null;
+      return respuesta ? { tipo: 'responder', respuesta } : null;
     }
     default:
       return null;
@@ -62,18 +59,14 @@ export function validarAccion(x: unknown): Accion | null {
     case 'cambiarCancion':
     case 'empezarPrueba':
     case 'tiempoAgotado':
-    case 'nadieRoba':
     case 'siguiente':
     case 'pausar':
     case 'reanudar':
       return { tipo: x.tipo };
-    case 'responder':
-    case 'responderRobo': {
+    case 'responder': {
       const respuesta = validarRespuesta(x.respuesta);
-      return respuesta ? { tipo: x.tipo, respuesta } : null;
+      return respuesta ? { tipo: 'responder', respuesta } : null;
     }
-    case 'robar':
-      return esTexto(x.equipoId) ? { tipo: 'robar', equipoId: x.equipoId } : null;
     case 'ajustarPuntos':
       return esTexto(x.equipoId) && esEntero(x.delta) && Math.abs(x.delta) <= 1000
         ? { tipo: 'ajustarPuntos', equipoId: x.equipoId, delta: x.delta }
@@ -103,12 +96,9 @@ export function validarConfigParcial(x: unknown): Partial<Config> | null {
   for (const [clave, valor] of Object.entries(x)) {
     switch (clave) {
       case 'rondas':
-      case 'puntosRobo':
-      case 'segundosRobo':
         if (!esEntero(valor)) return null;
         r[clave] = valor;
         break;
-      case 'robo':
       case 'priorizarPreferidas':
         if (typeof valor !== 'boolean') return null;
         r[clave] = valor;

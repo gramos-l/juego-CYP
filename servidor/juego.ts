@@ -12,16 +12,14 @@ import { vistaControl, vistaJugador, vistaPantalla, type VistaControl, type Vist
 /*
  * La partida tal como la ve el servidor: reglas + guardado + sala + reloj + permisos.
  *
- * Los móviles solo envían INTENCIONES (girar, responder, robar). Aquí se comprueba quién es,
+ * Los móviles solo envían INTENCIONES (girar y responder). Aquí se comprueba quién es,
  * de qué equipo, si es su turno, la fase y el tiempo, y solo entonces se traduce a una acción
  * del motor. Nunca se acepta un número de puntos ni una validación de un móvil.
  */
 
 export type Intento =
   | { tipo: 'girar' }
-  | { tipo: 'robar' }
-  | { tipo: 'responder'; respuesta: Respuesta }
-  | { tipo: 'responderRobo'; respuesta: Respuesta };
+  | { tipo: 'responder'; respuesta: Respuesta };
 
 export type Salida = { ok: true; duplicada: boolean } | { ok: false; error: string };
 
@@ -206,10 +204,6 @@ export class Juego {
         if (equipoEnTurno(estado) !== jugador.equipoId) return { ok: false, error: 'No es el turno de tu equipo.' };
         accion = { tipo: 'girar' };
         break;
-      case 'robar':
-        if (estado.fase !== 'ROBO') return { ok: false, error: 'Ahora no se puede robar.' };
-        accion = { tipo: 'robar', equipoId: jugador.equipoId };
-        break;
       case 'responder':
         if (estado.fase !== 'PRUEBA') return { ok: false, error: 'Ahora no se puede responder.' };
         if (equipoEnTurno(estado) !== jugador.equipoId) return { ok: false, error: 'No es el turno de tu equipo.' };
@@ -217,13 +211,9 @@ export class Juego {
         if (!reloj.aceptaRespuestasDeMoviles(this.reloj, ahora)) return { ok: false, error: 'Se acabó el tiempo.' };
         accion = { tipo: 'responder', respuesta: intento.respuesta };
         break;
-      case 'responderRobo':
-        if (estado.fase !== 'ROBANDO') return { ok: false, error: 'Ahora no se puede responder.' };
-        if (estado.ladronId !== jugador.equipoId) return { ok: false, error: 'No eres el equipo que roba.' };
-        if (!this.respuestaDeMovilValida(intento.respuesta)) return { ok: false, error: 'Respuesta no permitida.' };
-        if (!reloj.aceptaRespuestasDeMoviles(this.reloj, ahora)) return { ok: false, error: 'Se acabó el tiempo.' };
-        accion = { tipo: 'responderRobo', respuesta: intento.respuesta };
-        break;
+      default:
+        // Un intento que ya no existe (p. ej. «robar» de una página antigua) se rechaza sin tocar nada.
+        return { ok: false, error: 'Intento no válido.' };
     }
     // El prefijo evita que un móvil gaste los ids de otro.
     return this.aplicar(`j:${jugadorId}:${idAccion}`, accion);
@@ -279,7 +269,7 @@ export class Juego {
     return { ok: true, duplicada: false };
   }
 
-  /** El reloj sigue a la fase: arranca al empezar la prueba o el robo y se para en la solución. */
+  /** El reloj sigue a la fase: arranca al empezar la prueba y se para en la solución. */
   private sincronizarReloj(faseAntes: string, pausadoAntes: boolean): void {
     const estado = this.partida.estado;
     const ahora = this.ahora();
@@ -296,7 +286,6 @@ export class Juego {
   private relojParaFase(fase: string, ahora: number): reloj.Reloj {
     const { prueba, config } = this.partida.estado;
     if (fase === 'PRUEBA' && prueba) return reloj.iniciar(config.pruebas[prueba].segundos, ahora);
-    if (fase === 'ROBANDO') return reloj.iniciar(config.segundosRobo, ahora);
     return reloj.RELOJ_PARADO;
   }
 

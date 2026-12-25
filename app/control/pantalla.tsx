@@ -113,7 +113,7 @@ function App() {
     setAnimarGiro(false);
     setRevelada(true);
     if (fase === 'SOLUCION' && faseAntes !== undefined) {
-      sonidos.reproducir(datos.resultado === 'acierto' || datos.resultado === 'robo' ? 'acierto' : 'fallo');
+      sonidos.reproducir(datos.resultado === 'acierto' ? 'acierto' : 'fallo');
     }
     if (fase === 'FINAL' && faseAntes !== undefined) sonidos.reproducir('victoria');
   }, [fase, faseAntes, datos]);
@@ -136,7 +136,6 @@ function App() {
   const colorTurno = enTurno ? colorDeEquipo(enTurno.id) : null;
   const ultimos = cuenta.corriendo && cuenta.segundos >= 1 && cuenta.segundos <= 5;
   const total = datos.ajustePrueba?.segundos ?? 1;
-  const ladron = datos.equipos.find((e) => e.id === datos.ladronId);
 
   return (
     <div className="pantalla">
@@ -178,12 +177,12 @@ function App() {
           </div>
         )}
 
-        {(datos.fase === 'PRUEBA' || datos.fase === 'ROBANDO') && info && (
+        {datos.fase === 'PRUEBA' && info && (
           <div className="prueba" style={{ background: info.color, color: info.tinta }}>
             <div className="fila" style={{ justifyContent: 'space-between', width: '100%' }}>
               <h2 className="grande" style={{ fontSize: '2.6em' }}>{info.nombre}</h2>
               <span className="etiqueta" style={{ background: '#fff8e8', color: '#1d1712', boxShadow: 'inset 0 0 0 2px #1d1712' }}>
-                {datos.fase === 'ROBANDO' ? `Roba ${ladron?.nombre}` : `Responde ${enTurno?.nombre}`}
+                {`Responde ${enTurno?.nombre}`}
               </span>
             </div>
             <p style={{ fontSize: '1.6em', fontWeight: 700 }}>{info.descripcion}</p>
@@ -195,14 +194,6 @@ function App() {
               </div>
             )}
             <p className="nota" style={{ fontSize: '1em' }}>{info.valida === 'dj' ? 'Se responde en voz alta; valida el DJ.' : 'Se responde desde el móvil.'} Vale {datos.ajustePrueba?.puntos} {datos.ajustePrueba?.puntos === 1 ? 'punto' : 'puntos'}.</p>
-          </div>
-        )}
-
-        {datos.fase === 'ROBO' && (
-          <div className="centro" style={{ display: 'grid', gap: '0.5em' }}>
-            <h2 className="grande" style={{ fontSize: '3.6em' }}>{enTurno?.nombre} ha fallado</h2>
-            <p className="grande" style={{ fontSize: '4.6em', color: '#ffd968' }}>¿Quién roba?</p>
-            <p style={{ fontSize: '1.5em' }}>Pulsad «Robar» en el móvil. Vale {datos.config.puntosRobo} {datos.config.puntosRobo === 1 ? 'punto' : 'puntos'}.</p>
           </div>
         )}
 
@@ -263,14 +254,10 @@ function Entrada({ datos, direccion }: { datos: MensajePantalla; direccion: stri
 
 function Solucion({ datos }: { datos: MensajePantalla }) {
   const turno = datos.equipos.find((e) => e.id === datos.equipoEnTurnoId)?.nombre ?? '';
-  const ladron = datos.equipos.find((e) => e.id === datos.ladronId)?.nombre ?? '';
-  const bien = datos.resultado === 'acierto' || datos.resultado === 'robo';
+  const bien = datos.resultado === 'acierto';
   const textos: Record<string, string> = {
     acierto: `¡${turno} acierta!`,
     fallo: `${turno} falla`,
-    robo: `¡${ladron} se lo lleva!`,
-    'robo-fallido': `${ladron} falla el robo`,
-    'nadie-roba': `${turno} falla y nadie roba`,
   };
   return (
     <div className="centro" style={{ display: 'grid', gap: '0.4em', justifyItems: 'center' }}>

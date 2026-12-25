@@ -22,9 +22,6 @@ export interface AjustePrueba {
 export interface Config {
   pruebas: Record<Prueba, AjustePrueba>;
   rondas: number;
-  robo: boolean;
-  puntosRobo: number;
-  segundosRobo: number;
   /** Elegir antes las canciones con enlace directo o audio propio, mientras queden. */
   priorizarPreferidas?: boolean;
 }
@@ -39,8 +36,6 @@ export type Fase =
   | 'TURNO'
   | 'GIRANDO'
   | 'PRUEBA'
-  | 'ROBO'
-  | 'ROBANDO'
   | 'SOLUCION'
   | 'FINAL';
 
@@ -49,10 +44,10 @@ export interface Apunte {
   turno: number;
   equipoId: string;
   puntos: number;
-  motivo: 'acierto' | 'robo' | 'ajuste';
+  motivo: 'acierto' | 'ajuste';
 }
 
-export type Resultado = 'acierto' | 'fallo' | 'robo' | 'robo-fallido' | 'nadie-roba';
+export type Resultado = 'acierto' | 'fallo';
 
 export type EstadoEmpate = 'ninguno' | 'pendiente' | 'compartida';
 
@@ -73,7 +68,6 @@ export interface Estado {
   cancionActual: Cancion | null;
   /** Las tres canciones a ordenar en la prueba de Cronología (vacío en las demás). */
   trio: Cancion[];
-  ladronId: string | null;
   resultado: Resultado | null;
   historial: Apunte[];
   /** Veces que se han vuelto a barajar las canciones por haberse acabado. */
@@ -101,9 +95,6 @@ export type Accion =
   | { tipo: 'empezarPrueba' }
   | { tipo: 'responder'; respuesta: Respuesta }
   | { tipo: 'tiempoAgotado' }
-  | { tipo: 'robar'; equipoId: string }
-  | { tipo: 'responderRobo'; respuesta: Respuesta }
-  | { tipo: 'nadieRoba' }
   | { tipo: 'siguiente' }
   | { tipo: 'ajustarPuntos'; equipoId: string; delta: number }
   | { tipo: 'pausar' }

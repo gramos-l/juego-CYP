@@ -99,11 +99,9 @@ describe('permisos de los móviles', () => {
     expect(r.ok).toBe(false);
     expect(marcador(juego.partida.estado)).toEqual({ e1: 0, e2: 0, e3: 0 });
   });
-  it('un móvil no puede robar ni responder fuera de fase', () => {
+  it('un móvil no puede responder fuera de fase', () => {
     const { juego } = montar();
-    expect(intentar(juego, M.e2, { tipo: 'robar' }).ok).toBe(false);
     expect(intentar(juego, M.e1, { tipo: 'responder', respuesta: { tipo: 'decada', decada: 1980 } }).ok).toBe(false);
-    expect(intentar(juego, M.e1, { tipo: 'responderRobo', respuesta: { tipo: 'decada', decada: 1980 } }).ok).toBe(false);
   });
 });
 
@@ -121,12 +119,12 @@ describe('responder desde el móvil', () => {
     expect(intentar(juego, M.e1, { tipo: 'responder', respuesta: { tipo: 'orden', ids } }).ok).toBe(true);
     expect(marcador(juego.partida.estado).e1).toBe(2);
   });
-  it('cronología: un orden equivocado no suma y abre el robo', () => {
+  it('cronología: un orden equivocado no suma y pasa a la solución', () => {
     const { juego } = enPrueba('cronologia');
     const ids = porAnio(juego.partida.estado.trio).map((c) => c.id).reverse();
     expect(intentar(juego, M.e1, { tipo: 'responder', respuesta: { tipo: 'orden', ids } }).ok).toBe(true);
     expect(marcador(juego.partida.estado).e1).toBe(0);
-    expect(juego.partida.estado.fase).toBe('ROBO');
+    expect(juego.partida.estado.fase).toBe('SOLUCION');
   });
   it('la primera respuesta confirmada es la que cuenta', () => {
     const { juego } = enPrueba('decada');
@@ -138,30 +136,15 @@ describe('responder desde el móvil', () => {
   });
 });
 
-describe('robo desde el móvil', () => {
-  function falloPorDecada() {
-    const m = enPrueba('decada');
-    const decada = decadaDe(m.juego.partida.estado.cancionActual!.anio);
-    expect(intentar(m.juego, M.e1, { tipo: 'responder', respuesta: { tipo: 'decada', decada: decada + 10 } }).ok).toBe(true);
-    expect(m.juego.partida.estado.fase).toBe('ROBO');
-    return { ...m, decada };
-  }
-  it('el primero que pulsa se lo lleva y los demás llegan tarde', () => {
-    const { juego } = falloPorDecada();
-    expect(intentar(juego, M.e3, { tipo: 'robar' }).ok).toBe(true);
-    expect(intentar(juego, M.e2, { tipo: 'robar' }).ok).toBe(false);
-    expect(juego.partida.estado.ladronId).toBe('e3');
-  });
-  it('el equipo que falló no puede robar su propia canción', () => {
-    const { juego } = falloPorDecada();
-    expect(intentar(juego, M.e1, { tipo: 'robar' }).ok).toBe(false);
-  });
-  it('solo el ladrón responde, y acertando gana el punto de robo', () => {
-    const { juego, decada } = falloPorDecada();
-    intentar(juego, M.e3, { tipo: 'robar' });
-    expect(intentar(juego, M.e2, { tipo: 'responderRobo', respuesta: { tipo: 'decada', decada } }).ok).toBe(false);
-    expect(intentar(juego, M.e3, { tipo: 'responderRobo', respuesta: { tipo: 'decada', decada } }).ok).toBe(true);
-    expect(marcador(juego.partida.estado)).toEqual({ e1: 0, e2: 0, e3: 1 });
+describe('sin robo desde el móvil', () => {
+  it('tras un fallo ningún móvil puede intentar robar', () => {
+    const { juego } = enPrueba('decada');
+    const decada = decadaDe(juego.partida.estado.cancionActual!.anio);
+    expect(intentar(juego, M.e1, { tipo: 'responder', respuesta: { tipo: 'decada', decada: decada + 10 } }).ok).toBe(true);
+    expect(juego.partida.estado.fase).toBe('SOLUCION');
+    for (const tipo of ['robar', 'responderRobo']) {
+      expect(intentar(juego, M.e2, { tipo, respuesta: { tipo: 'decada', decada } } as unknown as Intento).ok, tipo).toBe(false);
+    }
   });
 });
 
@@ -203,13 +186,10 @@ describe('reloj', () => {
     hora += 4_000;
     expect(juego.mensajePantalla().reloj.restanteMs).toBe(6_000);
   });
-  it('el robo tiene su propio reloj (10 s) y se para en la solución', () => {
+  it('al fallar se para el reloj y se pasa a la solución', () => {
     const { juego, control } = enPrueba('decada');
     control({ tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });
-    expect(juego.mensajePantalla().reloj.estado).toBe('parado'); // ROBO: se espera a que alguien pulse
-    intentar(juego, M.e2, { tipo: 'robar' });
-    expect(juego.mensajePantalla().reloj).toEqual({ estado: 'corriendo', restanteMs: 10_000 });
-    control({ tipo: 'responderRobo', respuesta: { tipo: 'dj', acierto: false } });
+    expect(juego.partida.estado.fase).toBe('SOLUCION');
     expect(juego.mensajePantalla().reloj.estado).toBe('parado');
   });
   it('tras recuperar una prueba en curso el reloj queda en pausa y el DJ lo reanuda', () => {
@@ -293,7 +273,6 @@ describe('canción para la boda', () => {
       if (e.fase === 'TURNO') m.control({ tipo: 'girar' });
       else if (e.fase === 'GIRANDO') m.control({ tipo: 'empezarPrueba' });
       else if (e.fase === 'PRUEBA') m.control({ tipo: 'responder', respuesta: { tipo: 'dj', acierto: primero } });
-      else if (e.fase === 'ROBO') m.control({ tipo: 'nadieRoba' });
       else if (e.fase === 'SOLUCION') m.control({ tipo: 'siguiente' });
     }
     expect(m.juego.partida.estado.fase).toBe('FINAL');

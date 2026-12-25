@@ -77,7 +77,6 @@ export function crearPartida(
     prueba: null,
     cancionActual: null,
     trio: [],
-    ladronId: null,
     resultado: null,
     historial: [],
     rebarajadas: 0,
@@ -120,12 +119,6 @@ function ejecutar(estado: Estado, accion: Accion, azar: Azar): Paso {
       return responder(estado, accion.respuesta);
     case 'tiempoAgotado':
       return tiempoAgotado(estado);
-    case 'robar':
-      return robar(estado, accion.equipoId);
-    case 'responderRobo':
-      return responderRobo(estado, accion.respuesta);
-    case 'nadieRoba':
-      return nadieRoba(estado);
     case 'siguiente':
       return siguiente(estado);
     case 'ajustarPuntos':
@@ -136,6 +129,10 @@ function ejecutar(estado: Estado, accion: Accion, azar: Azar): Paso {
       return reanudar(estado);
     case 'resolverEmpate':
       return resolverEmpate(estado, accion.decision);
+    default:
+      // Sin esto, una acción que ya no existe (un «robar» de una partida guardada antigua) devolvería
+      // undefined y se tomaría como estado. Así se rechaza, y la partida antigua se archiva al recuperarla.
+      return 'Acción desconocida.';
   }
 }
 
@@ -207,7 +204,6 @@ function girar(estado: Estado, azar: Azar): Paso {
     prueba,
     cancionActual: prueba === 'cronologia' ? null : (eleccion.canciones[0] as Cancion),
     trio: prueba === 'cronologia' ? eleccion.canciones : [],
-    ladronId: null,
     resultado: null,
   };
 }
@@ -253,7 +249,7 @@ function evaluar(estado: Estado, respuesta: Respuesta): { acierto: boolean } | s
   }
 }
 
-function sumarPuntos(estado: Estado, equipoId: string, puntos: number, motivo: 'acierto' | 'robo' | 'ajuste'): Estado {
+function sumarPuntos(estado: Estado, equipoId: string, puntos: number, motivo: 'acierto' | 'ajuste'): Estado {
   if (puntos === 0) return estado;
   return { ...estado, historial: [...estado.historial, { turno: estado.turno, equipoId, puntos, motivo }] };
 }
@@ -268,7 +264,6 @@ function responder(estado: Estado, respuesta: Respuesta): Paso {
 
 function tiempoAgotado(estado: Estado): Paso {
   if (estado.fase === 'PRUEBA') return fallar(estado);
-  if (estado.fase === 'ROBANDO') return cerrarRobo(estado, false);
   return `Acción no válida en la fase ${estado.fase}.`;
 }
 
@@ -281,49 +276,14 @@ function acertar(estado: Estado): Paso {
 }
 
 function fallar(estado: Estado): Paso {
-  // Con el robo activo, otro equipo tiene una oportunidad; si no, se muestra la solución.
-  if (estado.config.robo) return { ...estado, fase: 'ROBO', resultado: 'fallo' };
   return { ...estado, fase: 'SOLUCION', resultado: 'fallo' };
-}
-
-function robar(estado: Estado, equipoId: string): Paso {
-  const error = requiereFase(estado, 'ROBO');
-  if (error) return error;
-  if (!estado.equipos.some((e) => e.id === equipoId)) return 'Ese equipo no existe.';
-  if (equipoId === equipoEnTurno(estado)) return 'El equipo en turno no puede robar.';
-  // Solo se llega a ROBANDO una vez: la primera acción cambia la fase y las siguientes se rechazan.
-  return { ...estado, fase: 'ROBANDO', ladronId: equipoId };
-}
-
-function responderRobo(estado: Estado, respuesta: Respuesta): Paso {
-  const error = requiereFase(estado, 'ROBANDO');
-  if (error) return error;
-  const evaluacion = evaluar(estado, respuesta);
-  if (typeof evaluacion === 'string') return evaluacion;
-  return cerrarRobo(estado, evaluacion.acierto);
-}
-
-/** Un solo intento: quien roba con éxito gana los puntos del robo. */
-function cerrarRobo(estado: Estado, acierto: boolean): Paso {
-  if (estado.ladronId === null) return 'No hay ladrón.';
-  const resultado: Resultado = acierto ? 'robo' : 'robo-fallido';
-  const conPuntos = acierto
-    ? sumarPuntos(estado, estado.ladronId, estado.config.puntosRobo, 'robo')
-    : estado;
-  return { ...conPuntos, fase: 'SOLUCION', resultado };
-}
-
-function nadieRoba(estado: Estado): Paso {
-  const error = requiereFase(estado, 'ROBO');
-  if (error) return error;
-  return { ...estado, fase: 'SOLUCION', resultado: 'nadie-roba' };
 }
 
 function siguiente(estado: Estado): Paso {
   const error = requiereFase(estado, 'SOLUCION');
   if (error) return error;
 
-  const limpio = { ...estado, prueba: null, cancionActual: null, trio: [], ladronId: null, resultado: null };
+  const limpio = { ...estado, prueba: null, cancionActual: null, trio: [], resultado: null };
   const turno = estado.turno + 1;
   if (turno < estado.ordenTurnos.length) return { ...limpio, fase: 'TURNO', turno };
   return terminar({ ...limpio, turno });

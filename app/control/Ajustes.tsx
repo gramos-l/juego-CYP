@@ -70,8 +70,6 @@ function NuevaPartida({ datos, avisar, alEmpezar }: { datos: MensajeControl; avi
   const actual = datos.equipos.map((e) => e.nombre);
   const [equipos, setEquipos] = useState<string[]>(actual.length >= 2 ? actual : ['Equipo 1', 'Equipo 2', 'Equipo 3', 'Equipo 4']);
   const [rondas, setRondas] = useState(datos.totalRondas);
-  const [robo, setRobo] = useState(datos.config.robo);
-  const [puntosRobo, setPuntosRobo] = useState(datos.config.puntosRobo);
   const [priorizar, setPriorizar] = useState(false);
   const [pruebas, setPruebas] = useState<Record<Prueba, AjustePrueba>>({
     cronologia: { activa: true, puntos: 2, segundos: 30 },
@@ -90,7 +88,7 @@ function NuevaPartida({ datos, avisar, alEmpezar }: { datos: MensajeControl; avi
     if (enCurso && !window.confirm('Hay una partida empezada. Se guardará una copia y empezará una nueva. ¿Seguir?')) return;
     const r = await enviar('/api/control/partida/nueva', {
       equipos,
-      config: { rondas, robo, puntosRobo, priorizarPreferidas: priorizar, pruebas },
+      config: { rondas, priorizarPreferidas: priorizar, pruebas },
     });
     if (r.ok) alEmpezar();
     else avisar(r.error);
@@ -136,11 +134,6 @@ function NuevaPartida({ datos, avisar, alEmpezar }: { datos: MensajeControl; avi
         {ninguna && <p className="aviso" role="alert">Tiene que haber al menos una prueba activa.</p>}
       </fieldset>
 
-      <label className="fila" style={{ cursor: 'pointer' }}>
-        <input type="checkbox" checked={robo} onChange={(e) => setRobo(e.target.checked)} />
-        Permitir el robo
-        <input type="number" min={0} max={10} value={puntosRobo} disabled={!robo} onChange={(e) => setPuntosRobo(Number(e.target.value))} style={{ width: 74 }} aria-label="Puntos del robo" /> puntos
-      </label>
       <label className="fila" style={{ cursor: 'pointer' }}>
         <input type="checkbox" checked={priorizar} onChange={(e) => setPriorizar(e.target.checked)} />
         Priorizar canciones con enlace directo o audio propio

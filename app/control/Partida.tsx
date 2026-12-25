@@ -45,7 +45,6 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
   const juzgar = useCallback(
     (acierto: boolean) => {
       if (datos.fase === 'PRUEBA') void hacer({ tipo: 'responder', respuesta: { tipo: 'dj', acierto } });
-      else if (datos.fase === 'ROBANDO') void hacer({ tipo: 'responderRobo', respuesta: { tipo: 'dj', acierto } });
     },
     [datos.fase, hacer],
   );
@@ -73,8 +72,8 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
         e.preventDefault();
         void r();
       } else if (k === 'g' && d.fase === 'TURNO') void h({ tipo: 'girar' });
-      else if (k === 'a' && (d.fase === 'PRUEBA' || d.fase === 'ROBANDO')) j(true);
-      else if (k === 'f' && (d.fase === 'PRUEBA' || d.fase === 'ROBANDO')) j(false);
+      else if (k === 'a' && d.fase === 'PRUEBA') j(true);
+      else if (k === 'f' && d.fase === 'PRUEBA') j(false);
       else if (k === 's' && d.fase === 'SOLUCION') void h({ tipo: 'siguiente' });
       else if (k === 'v' && !e.repeat) setMirando(true);
     };
@@ -88,7 +87,7 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
   }, []);
 
   /** La música de la prueba suena desde que empieza hasta la solución: si suena otra cosa, el mando avisa. */
-  const enPrueba = ['PRUEBA', 'ROBO', 'ROBANDO', 'SOLUCION'].includes(datos.fase);
+  const enPrueba = datos.fase === 'PRUEBA' || datos.fase === 'SOLUCION';
 
   const idCancion = datos.cancionOculta ? Number(datos.cancionOculta.id.replace(/^c/, '')) : null;
   const [tieneAudio, setTieneAudio] = useState(false);
@@ -225,7 +224,7 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
         <div className={`reloj${ultimos ? ' urgente' : ''}`} role="timer" aria-live="off" style={{ fontSize: 110 }}>
           {datos.reloj.estado === 'parado' ? '–' : cuenta.segundos}
         </div>
-        {(datos.fase === 'PRUEBA' || datos.fase === 'ROBANDO') && (
+        {datos.fase === 'PRUEBA' && (
           <>
             <p className="nota" role="status">
               {datos.pausado || datos.reloj.estado === 'pausado' ? 'Cronómetro en pausa.' : cuenta.agotado ? 'Se acabó el tiempo: los móviles están bloqueados.' : 'Cronómetro en marcha.'}
@@ -242,25 +241,13 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
         <div className="acciones">
           {datos.fase === 'TURNO' && <button className="grande-btn" onClick={() => void hacer({ tipo: 'girar' })}>Girar la ruleta (G)</button>}
           {datos.fase === 'GIRANDO' && <button className="grande-btn" onClick={() => void hacer({ tipo: 'empezarPrueba' })}>Poner la canción y empezar</button>}
-          {(datos.fase === 'PRUEBA' || datos.fase === 'ROBANDO') && (
+          {datos.fase === 'PRUEBA' && (
             <>
               <button className="ok grande-btn" onClick={() => juzgar(true)}>Acierto (A)</button>
               <button className="mal grande-btn" onClick={() => juzgar(false)}>Fallo (F)</button>
               {datos.fase === 'PRUEBA' && info?.valida === 'app' && <p className="nota">Lo valida la app con la respuesta del móvil. Estos botones son por si el móvil falla.</p>}
             </>
           )}
-          {datos.fase === 'ROBO' && (
-            <>
-              <p style={{ margin: 0, fontWeight: 800 }}>¿Quién roba?</p>
-              {datos.equipos.filter((e) => e.id !== datos.equipoEnTurnoId).map((e) => (
-                <button key={e.id} style={{ background: colorDeEquipo(e.id).fondo }} onClick={() => void hacer({ tipo: 'robar', equipoId: e.id })}>
-                  Roba {e.nombre}
-                </button>
-              ))}
-              <button className="sec" onClick={() => void hacer({ tipo: 'nadieRoba' })}>Nadie roba</button>
-            </>
-          )}
-          {datos.fase === 'ROBANDO' && <p className="nota">Roba {datos.equipos.find((e) => e.id === datos.ladronId)?.nombre}.</p>}
           {datos.fase === 'SOLUCION' && <button className="grande-btn" onClick={() => void hacer({ tipo: 'siguiente' })}>Siguiente (S)</button>}
           {datos.fase === 'FINAL' && <Final datos={datos} hacer={hacer} alAbrirAjustes={alAbrirAjustes} />}
         </div>
@@ -369,8 +356,6 @@ function titulo(d: MensajeControl): string {
     case 'TURNO': return 'Turno: gira la ruleta';
     case 'GIRANDO': return 'La ruleta ha girado';
     case 'PRUEBA': return 'Prueba en marcha';
-    case 'ROBO': return 'Oportunidad de robo';
-    case 'ROBANDO': return 'Intento de robo';
     case 'SOLUCION': return 'Solución';
     case 'FINAL': return 'Final de la partida';
   }
