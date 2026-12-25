@@ -56,6 +56,7 @@ interface Props {
 export function Ruleta({ pruebas, objetivo, animar }: Props) {
   const [giro, setGiro] = useState({ grados: 0, animado: false });
   const ultimo = useRef<string | null>(null);
+  const fotograma = useRef(0);
 
   useEffect(() => {
     if (objetivo === null) {
@@ -66,14 +67,25 @@ export function Ruleta({ pruebas, objetivo, animar }: Props) {
     if (indice < 0 || ultimo.current === objetivo + String(animar)) return;
     ultimo.current = objetivo + String(animar);
     const base = gradosParaSector(indice, pruebas.length);
-    setGiro((anterior) => {
-      if (!animar) return { grados: base, animado: false };
-      // Siempre hacia delante: se queda en la misma vuelta y suma varias más.
-      let siguiente = anterior.grados - (anterior.grados % 360) + 360 * VUELTAS_EXTRA + base;
-      if (siguiente < anterior.grados + 720) siguiente += 360;
-      return { grados: siguiente, animado: true };
+    if (!animar) {
+      setGiro({ grados: base, animado: false });
+      return;
+    }
+    // Dos fotogramas de espera: si la ruleta acaba de aparecer (en el móvil sale justo al girar), el navegador
+    // tiene que pintar antes la posición de partida; si no, no hay nada desde lo que animar y salta al final.
+    // No se cancela al repetirse el efecto (pruebas llega como array nuevo en cada mensaje), solo al desmontar.
+    fotograma.current = requestAnimationFrame(() => {
+      fotograma.current = requestAnimationFrame(() =>
+        setGiro((anterior) => {
+          // Siempre hacia delante: se queda en la misma vuelta y suma varias más.
+          let siguiente = anterior.grados - (anterior.grados % 360) + 360 * VUELTAS_EXTRA + base;
+          if (siguiente < anterior.grados + 720) siguiente += 360;
+          return { grados: siguiente, animado: true };
+        }),
+      );
     });
   }, [objetivo, animar, pruebas]);
+  useEffect(() => () => cancelAnimationFrame(fotograma.current), []);
 
   const ancho = 360 / pruebas.length;
   return (
