@@ -186,6 +186,21 @@ describe('reloj', () => {
     hora += 4_000;
     expect(juego.mensajePantalla().reloj.restanteMs).toBe(6_000);
   });
+  it('al cambiar de canción con la prueba en marcha, el reloj vuelve a empezar: la nueva suena desde el principio', () => {
+    const { juego, control } = enPrueba('decada');
+    hora += 12_000;
+    const antes = juego.partida.estado.cancionActual!.id;
+    control({ tipo: 'cambiarCancion' });
+    expect(juego.partida.estado.cancionActual!.id).not.toBe(antes);
+    expect(juego.mensajePantalla().reloj).toEqual({ estado: 'corriendo', restanteMs: 15_000 });
+  });
+  it('también si el tiempo ya se había agotado: el equipo puede responder a la canción nueva', () => {
+    const { juego, control } = enPrueba('decada');
+    hora += 20_000;
+    control({ tipo: 'cambiarCancion' });
+    const decada = decadaDe(juego.partida.estado.cancionActual!.anio);
+    expect(intentar(juego, M.e1, { tipo: 'responder', respuesta: { tipo: 'decada', decada } }).ok).toBe(true);
+  });
   it('al fallar se para el reloj y se pasa a la solución', () => {
     const { juego, control } = enPrueba('decada');
     control({ tipo: 'responder', respuesta: { tipo: 'dj', acierto: false } });

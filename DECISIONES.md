@@ -26,6 +26,7 @@ Cosas que se eligieron por sencillez y son fáciles de cambiar.
 - Mensajes de WebSocket de 4 KB como máximo y cuerpos HTTP de 8 KB.
 - Si el puerto está ocupado se prueba el siguiente (hasta 20).
 - Tras recuperar una prueba en curso, el reloj queda en pausa con su tiempo completo y el DJ lo reanuda.
+- Si el DJ cambia la canción con la prueba en marcha, el reloj vuelve a empezar con el tiempo entero: la nueva suena desde el principio, aunque el tiempo de la anterior se hubiera agotado.
 - Cada acción lleva un id: un reintento se confirma sin revalidar la fase.
 
 ## Jugadores

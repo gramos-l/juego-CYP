@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { equipoEnTurno, type Accion, type Partida, type Respuesta } from '../juego';
+import { equipoEnTurno, type Accion, type Estado, type Partida, type Respuesta } from '../juego';
 import { limpiarJpeg } from './imagen';
 import { Boda, type CancionBoda } from './boda';
 import * as reloj from './reloj';
@@ -66,6 +66,9 @@ export interface Dependencias {
   /** Hora en milisegundos. Se sustituye en las pruebas. */
   ahora?: () => number;
 }
+
+/** Las canciones de la prueba en curso (una, o las tres de Cronología), para saber si el DJ las ha cambiado. */
+const cancionesEnJuego = (e: Estado): string => (e.prueba === 'cronologia' ? e.trio.map((c) => c.id).join(',') : (e.cancionActual?.id ?? ''));
 
 /** La foto se sirve con el identificador público; `v` cambia con cada foto nueva para saltarse la caché. */
 export const urlDeFoto = (publico: string, version: number): string | null => (version > 0 ? `/fotos/${publico}.jpg?v=${version}` : null);
@@ -264,21 +267,26 @@ export class Juego {
     const r = accion === null ? this.sesion.ejecutar({ id, deshacer: true }) : this.sesion.ejecutar({ id, accion });
     if (!r.ok) return r;
     if (r.duplicada) return { ok: true, duplicada: true };
-    this.sincronizarReloj(antes.fase, antes.pausado);
+    this.sincronizarReloj(antes);
     this.notificar();
     return { ok: true, duplicada: false };
   }
 
-  /** El reloj sigue a la fase: arranca al empezar la prueba y se para en la solución. */
-  private sincronizarReloj(faseAntes: string, pausadoAntes: boolean): void {
+  /**
+   * El reloj sigue a la fase: arranca al empezar la prueba y se para en la solución. Si el DJ cambia la canción
+   * con la prueba en marcha, vuelve a empezar: la nueva suena desde el principio (Spotify la pone sola), así que
+   * el equipo tiene su tiempo entero, aunque el de la anterior ya se hubiera agotado.
+   */
+  private sincronizarReloj(antes: Estado): void {
     const estado = this.partida.estado;
     const ahora = this.ahora();
 
-    if (estado.pausado !== pausadoAntes && estado.fase === faseAntes) {
+    if (estado.pausado !== antes.pausado && estado.fase === antes.fase) {
       this.reloj = estado.pausado ? reloj.pausar(this.reloj, ahora) : reloj.reanudar(this.reloj, ahora);
       return;
     }
-    if (estado.fase === faseAntes) return;
+    const otraCancion = estado.fase === 'PRUEBA' && antes.fase === 'PRUEBA' && cancionesEnJuego(estado) !== cancionesEnJuego(antes);
+    if (estado.fase === antes.fase && !otraCancion) return;
     this.reloj = this.relojParaFase(estado.fase, ahora);
     if (estado.pausado) this.reloj = reloj.pausar(this.reloj, ahora);
   }
