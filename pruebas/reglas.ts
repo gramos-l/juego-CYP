@@ -6,7 +6,6 @@ import {
   equipoEnTurno,
   marcador,
   porAnio,
-  rondaActual,
   tieneDecadaJugable,
   type Accion,
   type Azar,
@@ -197,13 +196,19 @@ export function comprobar(e: Estado): void {
       break;
     }
   }
-  if (e.fase !== 'INICIO' && e.fase !== 'FINAL' && e.turno < e.equipos.length * e.config.rondas) {
-    exigir(rondaActual(e) <= e.config.rondas, 'ronda mayor que el total');
+  // La ronda que se enseña existe: los turnos de más son de un desempate y se marcan como tal.
+  const pantalla = vistaPantalla(e);
+  if (e.fase !== 'INICIO' && e.fase !== 'FINAL') {
+    const valida = pantalla.ronda >= 1 && pantalla.ronda <= pantalla.totalRondas;
+    exigir(pantalla.desempate || valida, 'se enseña una ronda que no existe', `ronda ${pantalla.ronda} de ${pantalla.totalRondas}`);
+    exigir(pantalla.desempate === e.turno >= e.equipos.length * e.config.rondas, 'desempate marcado en un turno normal (o al revés)');
+  } else {
+    exigir(!pantalla.desempate, 'desempate fuera de la partida', e.fase);
   }
 
   // Fugas: antes de la solución no viaja nada de la canción a adivinar, ni los años del trío.
   const enTurno = equipoEnTurno(e) ?? '';
-  for (const v of [vistaPantalla(e), vistaJugador(e, enTurno), vistaJugador(e, '')]) {
+  for (const v of [pantalla, vistaJugador(e, enTurno), vistaJugador(e, '')]) {
     const texto = JSON.stringify(v);
     if (FASES_SECRETAS.has(e.fase) && e.cancionActual) {
       exigir(!texto.includes(e.cancionActual.titulo) && !texto.includes(e.cancionActual.artista), 'fuga de la canción a adivinar', e.fase);

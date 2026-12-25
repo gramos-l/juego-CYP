@@ -44,6 +44,15 @@ export function rondaActual(estado: Estado): number {
   return Math.floor(estado.turno / estado.equipos.length) + 1;
 }
 
+/**
+ * ¿El turno en juego es de un desempate? Son los turnos que se añaden tras las rondas normales, solo para
+ * los equipos empatados: no cuentan como «ronda X de Y» (saldría «ronda 2 de 1»).
+ */
+export function enDesempate(estado: Estado): boolean {
+  const enJuego = estado.fase !== 'INICIO' && estado.fase !== 'FINAL';
+  return enJuego && estado.turno >= estado.equipos.length * estado.config.rondas;
+}
+
 // ---------- Creación ----------
 
 export function crearPartida(

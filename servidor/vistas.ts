@@ -3,6 +3,7 @@ import {
   equipoEnTurno,
   porAnio,
   marcador,
+  enDesempate,
   rondaActual,
   type Cancion,
   type Config,
@@ -44,6 +45,8 @@ export interface VistaPublica {
   pausado: boolean;
   ronda: number;
   totalRondas: number;
+  /** El turno es de un desempate: se enseña «Desempate» en vez de la ronda. */
+  desempate: boolean;
   equipoEnTurnoId: string | null;
   prueba: Prueba | null;
   /** Pruebas que entran en la ruleta, en su orden de siempre. */
@@ -85,6 +88,7 @@ export function vistaPantalla(estado: Estado): VistaPublica {
     pausado: estado.pausado,
     ronda: hayRonda ? rondaActual(estado) : 0,
     totalRondas: estado.config.rondas,
+    desempate: enDesempate(estado),
     equipoEnTurnoId: hayRonda ? equipoEnTurno(estado) : null,
     prueba: estado.prueba,
     pruebasActivas: PRUEBAS.filter((p) => estado.config.pruebas[p].activa),

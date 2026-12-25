@@ -245,7 +245,7 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
           <b>{datos.miNombre}</b>
           <div className="nota">{miEquipo?.nombre ?? 'Sin equipo todavía'}</div>
         </div>
-        <div className="nota" aria-live="polite">{datos.fase === 'INICIO' ? 'Esperando' : `Ronda ${datos.ronda}/${datos.totalRondas}`}</div>
+        <div className="nota" aria-live="polite">{textoRonda(datos)}</div>
       </header>
 
       <Guirnalda />
@@ -428,6 +428,14 @@ function Pregunta(props: {
       {cuenta.agotado && <p role="status" style={{ fontWeight: 800 }}>Se acabó el tiempo.</p>}
     </section>
   );
+}
+
+/** La cabecera del móvil: en el final y en un desempate no hay «ronda X de Y» (saldría «Ronda 0/3» o «Ronda 2/1»). */
+function textoRonda(datos: MensajeJugador): string {
+  if (datos.fase === 'INICIO') return 'Esperando';
+  if (datos.fase === 'FINAL') return 'Final';
+  if (datos.desempate) return 'Desempate';
+  return `Ronda ${datos.ronda}/${datos.totalRondas}`;
 }
 
 function Solucion({ datos }: { datos: MensajeJugador }) {

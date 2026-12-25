@@ -118,7 +118,7 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
         <h2 id="t-turno" className="grande" style={{ fontSize: 26 }}>{titulo(datos)}</h2>
         {enTurno && datos.fase !== 'INICIO' && datos.fase !== 'FINAL' && (
           <p className="etiqueta" style={{ background: colorDeEquipo(enTurno.id).fondo }}>
-            {enTurno.nombre} · ronda {datos.ronda}/{datos.totalRondas}
+            {enTurno.nombre} · {datos.desempate ? 'desempate' : `ronda ${datos.ronda}/${datos.totalRondas}`}
           </p>
         )}
         {info && (

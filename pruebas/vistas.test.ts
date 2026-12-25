@@ -150,3 +150,28 @@ describe('vista del jugador', () => {
   });
 });
 
+describe('la ronda que se enseña', () => {
+  /** Un turno entero, fallando. */
+  const turno = (p: Partida) => ok(ok(ok(ok(p, { tipo: 'girar' }), { tipo: 'empezarPrueba' }), { tipo: 'tiempoAgotado' }), { tipo: 'siguiente' });
+
+  it('en las rondas normales va de 1 al total y no es desempate', () => {
+    let p = partidaEmpezada({ equipos: 2, config: configCon({ rondas: 2 }) });
+    const vistas = [];
+    while (p.estado.fase !== 'FINAL') {
+      vistas.push(vistaPantalla(p.estado));
+      p = turno(p);
+    }
+    expect(vistas.map((v) => v.ronda)).toEqual([1, 1, 2, 2]);
+    expect(vistas.some((v) => v.desempate)).toBe(false);
+  });
+  it('en un desempate se marca como desempate en vez de enseñar «ronda 2 de 1»', () => {
+    let p = partidaEmpezada({ equipos: 3, config: configCon({ rondas: 1 }) });
+    while (p.estado.fase !== 'FINAL') p = turno(p);
+    p = ok(p, { tipo: 'resolverEmpate', decision: 'desempate' }); // los tres empatados a cero
+    expect(vistaPantalla(p.estado).desempate).toBe(true);
+    expect(vistaJugador(p.estado, 'e2').desempate).toBe(true);
+    while (p.estado.fase !== 'FINAL') p = turno(p);
+    expect(vistaPantalla(p.estado).desempate).toBe(false);
+  });
+});
+

@@ -199,7 +199,7 @@ function App() {
       <header className="cabecera">
         <h1 className="grande" style={{ fontSize: '1.5em' }}>La ruleta musical de los Rapallo</h1>
         <div className="fila">
-          {datos.fase !== 'INICIO' && datos.fase !== 'FINAL' && <span className="etiqueta">Ronda {datos.ronda} de {datos.totalRondas}</span>}
+          {datos.fase !== 'INICIO' && datos.fase !== 'FINAL' && <span className="etiqueta">{datos.desempate ? 'Desempate' : `Ronda ${datos.ronda} de ${datos.totalRondas}`}</span>}
           {!conectado && <span className="etiqueta" style={{ background: '#b3202a', color: '#fff' }} role="status">Sin conexión</span>}
           {hayIntro && datos.fase === 'INICIO' && <button className="peque sec" onClick={() => setVerIntro(true)}>Ver la intro</button>}
           {!sonando && <button className="peque" onClick={activarSonido}>Activar sonido</button>}
