@@ -276,7 +276,7 @@ function Partida({ guardado, alSalir }: { guardado: Guardado; alSalir: (motivo: 
             ) : (
               <>
                 <h2 style={{ fontSize: 30 }}>Turno de {enTurno?.nombre}</h2>
-                <p>Atentos: os toca después.</p>
+                <p>Esperad a que os toque.</p>
               </>
             )}
           </section>
