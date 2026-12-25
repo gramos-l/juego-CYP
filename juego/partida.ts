@@ -1,6 +1,6 @@
 import { barajar, elegir } from './azar';
 import { validarConfig, validarEquipos } from './config';
-import { CANCIONES_POR_ORDEN, decadaDe, ordenCorrecto, tieneDecadaJugable } from './cronologia';
+import { CANCIONES_POR_ORDEN, DECADA_MAXIMA, DECADA_MINIMA, decadaDe, ordenCorrecto, tieneDecadaJugable } from './cronologia';
 import {
   PRUEBAS,
   type Accion,
@@ -61,6 +61,8 @@ export function crearPartida(
   if (canciones.length < CANCIONES_POR_ORDEN) {
     return { ok: false, error: `Hacen falta al menos ${CANCIONES_POR_ORDEN} canciones.` };
   }
+  const errorPruebas = errorDePruebaSinCanciones(canciones, config);
+  if (errorPruebas) return { ok: false, error: errorPruebas };
 
   const ordenRonda = equipos.map((e) => e.id);
   const ordenTurnos = Array.from({ length: config.rondas }, () => ordenRonda).flat();
@@ -84,6 +86,18 @@ export function crearPartida(
     ganadores: [],
   };
   return { ok: true, partida: { estado, pasado: [] } };
+}
+
+/**
+ * Cada prueba activa tiene que poder salir siempre. Si no, la ruleta podría pararse en una que no se puede
+ * jugar y el turno no avanzaría nunca. Las canciones quedan fijas al crear la partida, así que basta con
+ * comprobarlo aquí. Hoy solo «Año de la canción» puede quedarse sin canciones: necesita una década con botón.
+ */
+function errorDePruebaSinCanciones(canciones: readonly Cancion[], config: Config): string | null {
+  if (config.pruebas.decada.activa && !canciones.some((c) => tieneDecadaJugable(c.anio))) {
+    return `«Año de la canción» necesita alguna canción de ${DECADA_MINIMA} a ${DECADA_MAXIMA + 9}. Desactívala o añade canciones de esos años.`;
+  }
+  return null;
 }
 
 // ---------- API pública ----------

@@ -65,6 +65,16 @@ describe('crearPartida', () => {
     expect(crearPartida(duplicados, canciones(40), CONFIG_POR_DEFECTO).ok).toBe(false);
     expect(crearPartida(equipos(2), [...canciones(40), canciones(1)[0]!], CONFIG_POR_DEFECTO).ok).toBe(false);
   });
+  it('no deja empezar con «Año de la canción» si ninguna canción cae en una década con botón', () => {
+    // Música clásica: de 1700 a 1880. La ruleta caería en una prueba imposible y el turno no avanzaría.
+    const clasicas = canciones(10).map((c, i) => ({ ...c, anio: 1700 + i * 20 }));
+    const r = crearPartida(equipos(2), clasicas, configCon({}, 'decada'));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/Año de la canción/);
+    // Las mismas canciones valen para las otras pruebas, y basta una con botón para poder jugarla.
+    expect(crearPartida(equipos(2), clasicas, configCon({}, 'cronologia')).ok).toBe(true);
+    expect(crearPartida(equipos(2), [...clasicas, { ...clasicas[0]!, id: 'c99', anio: 1985 }], configCon({}, 'decada')).ok).toBe(true);
+  });
 });
 
 describe('empezar', () => {
