@@ -28,6 +28,8 @@ export function escribiendo(destino: EventTarget | null): boolean {
 
 export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes }: Props) {
   const [mirando, setMirando] = useState(false);
+  // Ordena por fecha: enseña al DJ el trío ya ordenado, con sus años, para comprobarlo de un vistazo.
+  const [verSolucion, setVerSolucion] = useState(false);
   const info = datos.prueba ? INFO_PRUEBA[datos.prueba] : null;
   const enTurno = datos.equipos.find((e) => e.id === datos.equipoEnTurnoId);
   const verCancion = mostrarSiempre || mirando;
@@ -181,8 +183,19 @@ export function Partida({ datos, cuenta, mostrarSiempre, avisar, alAbrirAjustes 
                 </li>
               ))}
             </ol>
+            {verSolucion && (
+              <div className="aviso info" role="status">
+                <b>Orden correcto, de la más antigua a la más nueva:</b>
+                <ol style={{ margin: '6px 0 0', paddingLeft: 22, display: 'grid', gap: 4 }}>
+                  {[...datos.trioOculto].sort((a, b) => a.anio - b.anio).map((c) => (
+                    <li key={c.id}><b>{c.anio}</b> · {c.titulo} · {c.artista}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
             <MandoSpotify canciones={datos.trioOculto} enPrueba={enPrueba} avisar={avisar} />
             <div className="fila">
+              <button className="peque" aria-pressed={verSolucion} onClick={() => setVerSolucion((v) => !v)}>{verSolucion ? 'Ocultar la solución' : 'Ver la solución'}</button>
               <button className="sec peque" onPointerDown={() => setMirando(true)} onPointerUp={() => setMirando(false)} onPointerLeave={() => setMirando(false)} onPointerCancel={() => setMirando(false)} onContextMenu={(e) => e.preventDefault()} aria-pressed={mirando} style={{ touchAction: 'none', userSelect: 'none' }}>Mantén para ver los años (V)</button>
               {(datos.fase === 'GIRANDO' || datos.fase === 'PRUEBA') && (
                 <button className="sec peque" onClick={() => void hacer({ tipo: 'cambiarCancion' })}>Cambiar canciones</button>
